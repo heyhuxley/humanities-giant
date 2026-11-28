@@ -106,9 +106,9 @@ curves, transform and opacity only, press feedback on buttons, nothing that bloc
 | Moment          | Sound                         |
 |-----------------|-------------------------------|
 | Waiting room    | Low ambient hall tone, looped |
-| Question shown  | Short low stinger             |
+| Question shown  | A looping bed that plays until the contestant locks in           |
 | Final 5 seconds | Soft ticking                  |
-| Lock in         | Heavy low hit                 |
+| Lock in         | A tense looping bed that plays from lock-in until the reveal                 |
 | Correct         | Bright rising sting           |
 | Wrong           | Low drop                      |
 | Milestone       | Longer celebratory sting      |
