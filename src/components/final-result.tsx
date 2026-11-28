@@ -44,7 +44,7 @@ export function FinalResult({
 					Game over
 				</h2>
 				<p data-countup="root" className="wrap-break-word font-display text-5xl font-semibold tabular-nums text-brass sm:text-6xl">
-					<span data-stage="final-amounts" data-amount={String(winnings ?? 0)}>
+					<span data-stage="final-amount" data-amount={String(winnings ?? 0)}>
 						{formatNaira(winnings ?? 0)}
 					</span>
 					<span aria-hidden="true" data-countup-overlay></span>

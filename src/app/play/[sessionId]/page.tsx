@@ -1,6 +1,6 @@
 import {notFound} from 'next/navigation';
 import {readCurrentQuestion, readPublicState} from '../../../lib/sessions/read-public-state';
-import {amountAtPosition, buildLadderRows, formatNaira} from '../../../lib/sessions/ladder-view';
+import {amountAtPosition, buildLadderRows, formatNaira, isMilestonePosition} from '../../../lib/sessions/ladder-view';
 import {createClient} from '../../../lib/supabase/server';
 import {optionAvailability} from '../../../lib/sessions/lifeline-view';
 import {optionStates} from '../../../lib/sessions/reveal-view';
@@ -8,6 +8,7 @@ import {LiveSessionRefresh} from '../../../components/live-session-refresh';
 import {Card} from '../../../components/stage/card';
 import {Spotlight} from '../../../components/stage/spotlight';
 import {StageMotion} from '../../../components/motion/stage-motion';
+import {SoundController} from '../../../components/sound/sound-controller';
 import type {MotionSnapshot, MotionStatus, SlabView} from '../../../components/motion/motion-plan';
 import {CountdownTimer} from '../../../components/countdown-timer';
 import {FinalResult} from '../../../components/final-result';
@@ -234,6 +235,7 @@ export default async function PlayPage({
 				publicState.lifelines.audience.notEnoughVotes,
 		},
 	};
+	const milestone = isMilestonePosition(publicState.position ?? 0);
 	const finalResult = publicState.status === 'finished' ? (
 		<FinalResult
 			winnings={publicState.winnings}
@@ -254,7 +256,7 @@ export default async function PlayPage({
 	) : null;
 	
 	return (
-		<StageMotion snapshot={motionSnapshot}>
+		<StageMotion snapshot={motionSnapshot} milestone={milestone}>
 			<main
 				id="main"
 				tabIndex={-1}
@@ -447,6 +449,7 @@ export default async function PlayPage({
 					</section>
 				)}
 			</main>
+			<SoundController />
 		</StageMotion>
 	);
 }

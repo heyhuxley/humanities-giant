@@ -12,6 +12,11 @@ export function amountAtPosition(position: number): number {
   return MONEY_LADDER[position - 1] ?? 0;
 }
 
+export function isMilestonePosition(position: number): boolean {
+  return Number.isInteger(position) &&
+    MILESTONE_QUESTIONS.some((milestone) => milestone === position);
+}
+
 export function buildLadderRows(input: {
   position: number;
   status: string;

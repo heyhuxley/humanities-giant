@@ -33,6 +33,38 @@ function closingBrace(source: string, openBrace: number): number {
 }
 
 describe('motion hook contracts', () => {
+  it('keeps countdown and stage dispatch attributes in their non-sound emitters', () => {
+    const countdown = readFileSync(
+      join(process.cwd(), 'src/components/countdown-timer.tsx'),
+      'utf8',
+    );
+    const stage = readFileSync(
+      join(process.cwd(), 'src/components/motion/stage-motion.tsx'),
+      'utf8',
+    );
+    const componentSources = [
+      ...sourceFiles(join(process.cwd(), 'src/app')),
+      ...sourceFiles(join(process.cwd(), 'src/components')),
+    ].filter((file) => !/\.test\.tsx?$/.test(file.path));
+
+    expect(countdown).toContain('data-stage="countdown-bar"');
+    expect(countdown).toContain('data-seconds-left');
+    expect(stage).toContain("'stage-motion'");
+    expect(stage).toContain('data-milestone');
+    expect(findDataAttributeEmitters(
+      '[data-stage="countdown-bar"]',
+      componentSources,
+    ).map((emitter) => emitter.filePath)).toContain(
+      'src/components/countdown-timer.tsx',
+    );
+    expect(findDataAttributeEmitters(
+      '[data-seconds-left]',
+      componentSources,
+    ).map((emitter) => emitter.filePath)).toContain(
+      'src/components/countdown-timer.tsx',
+    );
+  });
+
   it('extracts and matches data attribute selectors against real JSX sources', () => {
     const runSource = readFileSync(join(process.cwd(), 'src/components/motion/run-motion.ts'), 'utf8');
     const selectors = extractDataAttributeSelectors(runSource);

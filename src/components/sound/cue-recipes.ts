@@ -1,0 +1,77 @@
+import type { CueName } from './cue-map';
+
+export type CueNote = {
+  freq: number;
+  startMs: number;
+  durationMs: number;
+  gain: number;
+  type: 'sine' | 'triangle' | 'square' | 'sawtooth';
+  glideToFreq?: number;
+};
+
+export type CueRecipe = {
+  notes: readonly CueNote[];
+  totalMs: number;
+};
+
+function recipe(notes: CueNote[], totalMs: number): CueRecipe {
+  return Object.freeze({
+    notes: Object.freeze(notes.map((note) => Object.freeze({ ...note }))),
+    totalMs,
+  });
+}
+
+export const CUE_RECIPES: Readonly<Record<CueName, CueRecipe>> = Object.freeze({
+  question: recipe([
+    { freq: 110, startMs: 0, durationMs: 190, gain: 0.32, type: 'triangle' },
+  ], 220),
+  lock: recipe([
+    { freq: 65, startMs: 0, durationMs: 210, gain: 0.45, type: 'sine' },
+  ], 250),
+  correct: recipe([
+    { freq: 523, startMs: 0, durationMs: 150, gain: 0.3, type: 'triangle' },
+    { freq: 659, startMs: 115, durationMs: 165, gain: 0.3, type: 'triangle' },
+    { freq: 784, startMs: 245, durationMs: 220, gain: 0.32, type: 'sine' },
+  ], 500),
+  wrong: recipe([
+    {
+      freq: 330,
+      startMs: 0,
+      durationMs: 350,
+      gain: 0.3,
+      type: 'sine',
+      glideToFreq: 110,
+    },
+  ], 390),
+  timeout: recipe([
+    {
+      freq: 262,
+      startMs: 0,
+      durationMs: 400,
+      gain: 0.2,
+      type: 'sine',
+      glideToFreq: 98,
+    },
+  ], 440),
+  milestone: recipe([
+    { freq: 392, startMs: 0, durationMs: 240, gain: 0.28, type: 'triangle' },
+    { freq: 523, startMs: 180, durationMs: 260, gain: 0.3, type: 'triangle' },
+    { freq: 659, startMs: 370, durationMs: 300, gain: 0.32, type: 'sine' },
+    { freq: 784, startMs: 590, durationMs: 420, gain: 0.34, type: 'sine' },
+  ], 1050),
+  win: recipe([
+    { freq: 523, startMs: 0, durationMs: 260, gain: 0.28, type: 'triangle' },
+    { freq: 659, startMs: 180, durationMs: 280, gain: 0.3, type: 'triangle' },
+    { freq: 784, startMs: 380, durationMs: 330, gain: 0.32, type: 'sine' },
+    { freq: 659, startMs: 760, durationMs: 280, gain: 0.28, type: 'triangle' },
+    { freq: 784, startMs: 940, durationMs: 330, gain: 0.32, type: 'triangle' },
+    { freq: 1047, startMs: 1160, durationMs: 520, gain: 0.35, type: 'sine' },
+  ], 1720),
+  lifeline: recipe([
+    { freq: 660, startMs: 0, durationMs: 90, gain: 0.2, type: 'sine' },
+    { freq: 880, startMs: 105, durationMs: 115, gain: 0.22, type: 'triangle' },
+  ], 245),
+  tick: recipe([
+    { freq: 1760, startMs: 0, durationMs: 45, gain: 0.12, type: 'sine' },
+  ], 60),
+});

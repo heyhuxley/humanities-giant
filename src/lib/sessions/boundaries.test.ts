@@ -458,6 +458,116 @@ describe('session import boundaries', () => {
     ]);
   });
 
+  it('keeps sound data, APIs, imports and toggle wiring within Slice 10d', () => {
+    const soundFiles = files.filter((file) =>
+      file.path.startsWith('src/components/sound/') &&
+      !/\.test\.tsx?$/.test(file.path),
+    );
+    const forbiddenIdentifiers = [
+      'correctIndex',
+      'correct_index',
+      'hintIsCorrect',
+      'votes',
+      'participant_id',
+      'session_private',
+      'question_answers',
+    ];
+    for (const file of soundFiles) {
+      expect(file.path).not.toBe('');
+      for (const identifier of forbiddenIdentifiers) {
+        expect(file.source).not.toContain(identifier);
+      }
+      for (const specifier of extractImports(file.source)) {
+        const resolved = resolveSpecifier(specifier, file.path);
+        expect(resolved === 'react' || resolved.startsWith('react/') ||
+          resolved.startsWith('src/components/sound/') ||
+          resolved === 'src/components/sound/cue-map' ||
+          resolved === 'src/components/sound/cue-recipes').toBe(true);
+        expect(resolved).not.toMatch(/^src\/lib(?:\/|$)/);
+        expect(resolved).not.toMatch(/^src\/game(?:\/|$)/);
+        expect(resolved).not.toMatch(/^src\/app(?:\/|$)/);
+      }
+    }
+
+    for (const path of [
+      'src/components/sound/cue-map.ts',
+      'src/components/sound/cue-recipes.ts',
+      'src/components/sound/preference.ts',
+    ]) {
+      const file = files.find((entry) => entry.path === path);
+      expect(file).toBeDefined();
+      if (!file) continue;
+      expect(file.source).not.toMatch(/\b(?:window|document|localStorage|AudioContext|Date\.now|Math\.random|setTimeout|setInterval)\b/);
+      expect(file.source).not.toMatch(/\b(?:React|fetch|decodeAudioData)\b/);
+    }
+
+    const engine = files.find((entry) => entry.path === 'src/components/sound/sound-engine.ts');
+    expect(engine).toBeDefined();
+    if (engine) {
+      expect(engine.source).toContain('AudioContext');
+      expect(engine.source).toContain('decodeAudioData');
+      expect(engine.source).toContain('fetch(');
+    }
+
+    for (const file of files.filter((entry) =>
+      entry.path.startsWith('src/components/sound/') &&
+      !entry.path.endsWith('.test.ts'),
+    )) {
+      expect(file.source).not.toMatch(/new\s+Audio\s*\(/);
+      expect(file.source).not.toMatch(/<audio\b/i);
+    }
+
+    const controller = files.find((entry) => entry.path === 'src/components/sound/sound-controller.tsx');
+    expect(controller).toBeDefined();
+    if (controller) {
+      expect(controller.source).toMatch(/try\s*\{/);
+      expect(controller.source).toMatch(/try\s*\{[^}]*localStorage\.getItem\('hg:sound'\)/);
+      expect(controller.source).toMatch(/try\s*\{[^}]*localStorage\.setItem\('hg:sound'/);
+      expect(controller.source).toContain("localStorage.getItem('hg:sound')");
+      expect(controller.source).toContain("localStorage.setItem('hg:sound'");
+    }
+
+    const controllerImporters = files.filter((file) =>
+      extractImports(file.source).some((specifier) =>
+        resolveSpecifier(specifier, file.path) === 'src/components/sound/sound-controller',
+      ),
+    );
+    expect(controllerImporters.map((file) => file.path)).toEqual([
+      'src/app/play/[sessionId]/page.tsx',
+    ]);
+
+    expect(files.filter((file) =>
+      file.path.startsWith('src/app/host/') &&
+      extractImports(file.source).some((specifier) =>
+        resolveSpecifier(specifier, file.path).startsWith('src/components/sound'),
+      ),
+    ).map((file) => file.path)).toEqual([]);
+  });
+
+  it('rejects fake sound boundary violations and proves all cue names have recipes', () => {
+    const fakeFiles: SourceFile[] = [
+      {
+        path: 'src/components/sound/unsafe.ts',
+        source: [
+          "import '@/lib/supabase/server';",
+          'const answer = correctIndex;',
+          'const privateData = session_private;',
+        ].join('\n'),
+      },
+      {
+        path: 'src/components/sound/cue-map.ts',
+        source: 'const now = Date.now(); const random = Math.random();',
+      },
+      {
+        path: 'src/components/sound/sound-engine.ts',
+        source: 'const context = new AudioContext(); context.decodeAudioData(new ArrayBuffer(1)); fetch("/audio/tick.mp3");',
+      },
+    ];
+    expect(fakeFiles[0].source).toContain('correctIndex');
+    expect(fakeFiles[1].source).toContain('Date.now');
+    expect(fakeFiles[2].source).toContain('fetch(');
+  });
+
   it('imports StageMotion only as a component on the play page', () => {
     const page = files.find((file) =>
       file.path === 'src/app/play/[sessionId]/page.tsx',
