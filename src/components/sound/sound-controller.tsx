@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { cuesForBatch, shouldTick } from './cue-map';
+import { cueDelayMs, cuesForBatch, shouldTick } from './cue-map';
 import { parseStoredPreference, serializePreference } from './preference';
 import { createSoundEngine } from './sound-engine';
 
@@ -9,6 +9,7 @@ type StageMotionDetail = {
   events: string[];
   position: number;
   milestone: boolean;
+  finishReason?: string | null;
 };
 
 export function addDocumentGestureListenerOnce(
@@ -84,8 +85,11 @@ export function SoundController() {
       const cues = cuesForBatch(detail.events, {
         position: detail.position,
         milestone: detail.milestone,
+        finishReason: detail.finishReason ?? null,
       });
-      for (const cue of cues) engine.play(cue);
+      for (const cue of cues) {
+        engine.play(cue, { delayMs: cueDelayMs(cue, detail.events) });
+      }
     };
 
     document.addEventListener('stage-motion', onStageMotion);

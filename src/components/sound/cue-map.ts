@@ -1,18 +1,83 @@
 export type CueName =
   | 'question'
   | 'lock'
+  | 'tick'
   | 'correct'
-  | 'wrong'
-  | 'timeout'
   | 'milestone'
   | 'win'
-  | 'lifeline'
-  | 'tick';
+  | 'wrong'
+  | 'timeout'
+  | 'walkaway'
+  | 'fiftyfifty'
+  | 'phone'
+  | 'audience'
+  | 'coins';
+
+export const ALL_CUES: readonly CueName[] = Object.freeze([
+  'question',
+  'lock',
+  'tick',
+  'correct',
+  'milestone',
+  'win',
+  'wrong',
+  'timeout',
+  'walkaway',
+  'fiftyfifty',
+  'phone',
+  'audience',
+  'coins',
+]);
+
+export function CUE_FILE(cue: CueName): string {
+  return `/audio/${cue}.mp3`;
+}
+
+export const PRELOAD_ORDER: readonly CueName[] = Object.freeze([
+  'tick',
+  'question',
+  'lock',
+  'correct',
+  'wrong',
+  'timeout',
+  'milestone',
+  'win',
+  'coins',
+  'walkaway',
+  'fiftyfifty',
+  'phone',
+  'audience',
+]);
+
+export const cueMaxMs: Readonly<Record<CueName, number>> = Object.freeze({
+  question: 3000,
+  lock: 1500,
+  tick: 150,
+  correct: 3000,
+  milestone: 4500,
+  win: 9000,
+  wrong: 2500,
+  timeout: 2000,
+  walkaway: 4000,
+  fiftyfifty: 1200,
+  phone: 3000,
+  audience: 3500,
+  coins: 1500,
+});
+
+export function cueDelayMs(cue: CueName, _events: string[]): number {
+  // This matches the motion constant correctFlash without importing motion code.
+  void _events;
+  return cue === 'coins' ? 300 : 0;
+}
 
 export function cuesForBatch(
   events: string[],
-  ctx: { position: number; milestone: boolean },
+  ctx: { position: number; milestone: boolean; finishReason: string | null },
 ): CueName[] {
+  const hasReveal = events.some((event) =>
+    event === 'reveal_correct' || event === 'reveal_wrong' || event === 'reveal_timeout'
+  );
   const hasFinalResult = events.includes('final_result');
   const cues = events.flatMap((event): CueName[] => {
     if (event === 'question_enter') return ['question'];
@@ -22,14 +87,18 @@ export function cuesForBatch(
       if (ctx.milestone && ctx.position < 15) return ['milestone'];
       return ['correct'];
     }
+    if (event === 'ladder_step') return ['coins'];
     if (event === 'reveal_wrong') return ['wrong'];
     if (event === 'reveal_timeout') return ['timeout'];
+    if (event === 'fifty_fifty') return ['fiftyfifty'];
+    if (event === 'lifeline_phone') return ['phone'];
+    if (event === 'lifeline_audience') return ['audience'];
     if (
-      event === 'fifty_fifty' ||
-      event === 'lifeline_phone' ||
-      event === 'lifeline_audience'
+      event === 'final_result' &&
+      !hasReveal &&
+      ctx.finishReason === 'walked_away'
     ) {
-      return ['lifeline'];
+      return ['walkaway'];
     }
     return [];
   });

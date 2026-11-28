@@ -520,6 +520,59 @@ export function findPureMotionBoundaryViolations(
     .sort();
 }
 
+export function findSoundBoundaryViolations(
+  files: { path: string; source: string }[],
+): string[] {
+  const violations: string[] = [];
+  const soundDirectory = 'src/components/sound';
+  const enginePath = `${soundDirectory}/sound-engine.ts`;
+  const mathPath = `${soundDirectory}/engine-math.ts`;
+  const pureMathTokens = [
+    'React',
+    'window',
+    'document',
+    'AudioContext',
+    'Date.now',
+    'Math.random',
+    'setTimeout',
+    'setInterval',
+  ];
+
+  for (const file of files) {
+    const filePath = normalizedPath(file.path);
+    if (isUnder(filePath, soundDirectory)) {
+      if (/\b(?:setTimeout|setInterval)\b/.test(file.source)) {
+        violations.push(`${filePath}:timer`);
+      }
+      if (filePath === mathPath) {
+        for (const specifier of extractImports(file.source)) {
+          if (specifier === 'react' || specifier.startsWith('react/')) {
+            violations.push(`${filePath}:import:${specifier}`);
+          }
+        }
+        for (const token of pureMathTokens) {
+          if (file.source.includes(token)) violations.push(`${filePath}:text:${token}`);
+        }
+      }
+    }
+
+    if (
+      !isTestFile(filePath) &&
+      !filePath.startsWith('src/test-utils/') &&
+      filePath !== enginePath &&
+      (
+        /\bAudioContext\b/.test(file.source) ||
+        /new\s+Audio\s*\(/.test(file.source) ||
+        /\bfetch\s*\(\s*(?:CUE_FILE\s*\(|['"`]\/audio\/)/.test(file.source)
+      )
+    ) {
+      violations.push(`${filePath}:audio-api`);
+    }
+  }
+
+  return violations.sort();
+}
+
 export function extractDataAttributeSelectors(source: string): string[] {
   const selectors = new Set<string>();
   const stringPattern = /(['"`])([^'"`\n]*\[[^\]'`\n]+\][^'"`\n]*)\1/g;

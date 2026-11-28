@@ -1,90 +1,182 @@
 import { describe, expect, it } from 'vitest';
-import { cuesForBatch, shouldTick, type CueName } from './cue-map';
+import {
+  ALL_CUES,
+  CUE_FILE,
+  cueDelayMs,
+  cueMaxMs,
+  cuesForBatch,
+  PRELOAD_ORDER,
+  shouldTick,
+  type CueName,
+} from './cue-map';
 import { CUE_RECIPES } from './cue-recipes';
+import { correctFlash } from '../motion/motion-timings';
+
+const context = (
+  position: number,
+  milestone = false,
+  finishReason: string | null = null,
+) => ({ position, milestone, finishReason });
 
 describe('cuesForBatch', () => {
-  it('has a recipe for every cue it can return', () => {
-    for (const batch of [
-      ['question_enter'],
-      ['lock_in'],
-      ['reveal_correct'],
-      ['reveal_wrong'],
-      ['reveal_timeout'],
-      ['fifty_fifty'],
-    ]) {
-      for (const cue of cuesForBatch(batch, { position: 5, milestone: true })) {
-        expect(CUE_RECIPES[cue]).toBeDefined();
-      }
-    }
-  });
   it.each([
-    ['question enters', ['question_enter'], 2, false, ['question']],
-    ['answer locks', ['lock_in'], 2, false, ['lock']],
-    ['correct answer', ['reveal_correct'], 2, false, ['correct']],
-    ['milestone answer', ['reveal_correct'], 5, true, ['milestone']],
-    ['last question win', ['reveal_correct', 'final_result'], 15, false, ['win']],
-    ['wrong answer', ['reveal_wrong'], 2, false, ['wrong']],
-    ['timeout', ['reveal_timeout'], 2, false, ['timeout']],
-    ['50:50', ['fifty_fifty'], 2, false, ['lifeline']],
-    ['phone lifeline', ['lifeline_phone'], 2, false, ['lifeline']],
-    ['audience lifeline', ['lifeline_audience'], 2, false, ['lifeline']],
-    ['ladder movement', ['ladder_step'], 5, true, []],
-    ['final result by itself', ['final_result'], 15, false, []],
-    ['unknown event', ['unrecognized'], 2, false, []],
-  ] as const)(
-    'maps %s',
-    (_name, events, position, milestone, expected) => {
-      expect(cuesForBatch([...events], { position, milestone })).toEqual(expected);
-    },
-  );
+    ['question enters', ['question_enter'], context(2), ['question']],
+    ['answer locks', ['lock_in'], context(2), ['lock']],
+    ['correct answer', ['reveal_correct'], context(2), ['correct']],
+    ['milestone answer', ['reveal_correct'], context(5, true), ['milestone']],
+    [
+      'last question win',
+      ['reveal_correct', 'final_result'],
+      context(15),
+      ['win'],
+    ],
+    [
+      'wrong answer with final result',
+      ['reveal_wrong', 'final_result'],
+      context(15, false, 'wrong'),
+      ['wrong'],
+    ],
+    ['timeout', ['reveal_timeout'], context(2), ['timeout']],
+    ['fifty-fifty', ['fifty_fifty'], context(2), ['fiftyfifty']],
+    ['phone lifeline', ['lifeline_phone'], context(2), ['phone']],
+    ['audience lifeline', ['lifeline_audience'], context(2), ['audience']],
+    ['ladder movement', ['ladder_step'], context(5, true), ['coins']],
+    [
+      'walk away final result',
+      ['final_result'],
+      context(5, false, 'walked_away'),
+      ['walkaway'],
+    ],
+    ['unknown event', ['unrecognized'], context(2), []],
+  ] as const)('maps %s', (_name, events, ctx, expected) => {
+    expect(cuesForBatch([...events], ctx)).toEqual(expected);
+  });
 
   it.each([
-    ['milestone reveal and ladder step', 5, true, ['milestone']],
-    ['ordinary reveal and ladder step', 4, false, ['correct']],
+    ['milestone reveal and ladder step', 5, true, ['milestone', 'coins']],
+    ['ordinary reveal and ladder step', 4, false, ['correct', 'coins']],
   ] as const)('maps a combined %s batch', (_name, position, milestone, expected) => {
     expect(cuesForBatch(
       ['reveal_correct', 'ladder_step'],
-      { position, milestone },
+      context(position, milestone),
     )).toEqual(expected);
   });
 
-  it('keeps wrong reveal sound when the game also finishes', () => {
+  it('uses only the win cue for a correct final reveal', () => {
     expect(cuesForBatch(
-      ['reveal_wrong', 'final_result'],
-      { position: 15, milestone: false },
-    )).toEqual(['wrong']);
+      ['reveal_correct', 'final_result'],
+      context(15, false, 'won'),
+    )).toEqual(['win']);
   });
 
-  it('deduplicates three consecutive lifeline cues', () => {
+  it.each(['ended_by_host', 'wrong', 'won', null, 'other'])(
+    'does not play a walkaway cue for finish reason %s',
+    (finishReason) => {
+      expect(cuesForBatch(
+        ['final_result'],
+        context(5, false, finishReason),
+      )).toEqual([]);
+    },
+  );
+
+  it('does not add walkaway after any reveal', () => {
+    expect(cuesForBatch(
+      ['reveal_correct', 'final_result'],
+      context(5, true, 'walked_away'),
+    )).toEqual(['milestone']);
+  });
+
+  it('keeps distinct lifeline sounds in event order', () => {
     expect(cuesForBatch(
       ['fifty_fifty', 'lifeline_phone', 'lifeline_audience'],
-      { position: 3, milestone: false },
-    )).toEqual(['lifeline']);
+      context(3),
+    )).toEqual(['fiftyfifty', 'phone', 'audience']);
   });
 
   it('preserves order and removes only consecutive duplicates', () => {
     expect(cuesForBatch(
       ['question_enter', 'lock_in', 'lock_in', 'question_enter'],
-      { position: 1, milestone: false },
+      context(1),
     )).toEqual(['question', 'lock', 'question']);
   });
 
   it('returns an empty result for empty and unknown batches', () => {
-    expect(cuesForBatch([], { position: 1, milestone: false })).toEqual([]);
-    expect(cuesForBatch(['unknown'], { position: 1, milestone: false })).toEqual([]);
+    expect(cuesForBatch([], context(1))).toEqual([]);
+    expect(cuesForBatch(['unknown'], context(1))).toEqual([]);
   });
 
   it('does not mutate inputs and returns a fresh array on every call', () => {
     const events = ['reveal_correct', 'ladder_step'];
     const original = [...events];
-    const context = { position: 5, milestone: true };
-    const first = cuesForBatch(events, context);
-    const second = cuesForBatch(events, context);
+    const ctx = context(5, true, 'won');
+    const first = cuesForBatch(events, ctx);
+    const second = cuesForBatch(events, ctx);
 
     expect(events).toEqual(original);
-    expect(context).toEqual({ position: 5, milestone: true });
-    expect(first).toEqual<CueName[]>(['milestone']);
+    expect(ctx).toEqual(context(5, true, 'won'));
+    expect(first).toEqual<CueName[]>(['milestone', 'coins']);
     expect(first).not.toBe(second);
+  });
+});
+
+describe('cue definitions', () => {
+  it('exports exactly thirteen unique cues and a preload permutation', () => {
+    expect(ALL_CUES).toHaveLength(13);
+    expect(new Set(ALL_CUES).size).toBe(13);
+    expect(PRELOAD_ORDER).toEqual([
+      'tick',
+      'question',
+      'lock',
+      'correct',
+      'wrong',
+      'timeout',
+      'milestone',
+      'win',
+      'coins',
+      'walkaway',
+      'fiftyfifty',
+      'phone',
+      'audience',
+    ]);
+    expect([...PRELOAD_ORDER].sort()).toEqual([...ALL_CUES].sort());
+  });
+
+  it('provides a matching file path for every cue', () => {
+    for (const cue of ALL_CUES) expect(CUE_FILE(cue)).toBe(`/audio/${cue}.mp3`);
+  });
+
+  it('sets a positive finite playback limit for every cue and bounds tick', () => {
+    expect(cueMaxMs).toEqual({
+      question: 3000,
+      lock: 1500,
+      tick: 150,
+      correct: 3000,
+      milestone: 4500,
+      win: 9000,
+      wrong: 2500,
+      timeout: 2000,
+      walkaway: 4000,
+      fiftyfifty: 1200,
+      phone: 3000,
+      audience: 3500,
+      coins: 1500,
+    });
+    for (const cue of ALL_CUES) {
+      expect(Number.isFinite(cueMaxMs[cue])).toBe(true);
+      expect(cueMaxMs[cue]).toBeGreaterThan(0);
+    }
+    expect(cueMaxMs.tick).toBeLessThanOrEqual(150);
+  });
+
+  it('delays only the coins cue by the matching motion duration', () => {
+    for (const cue of ALL_CUES) {
+      expect(cueDelayMs(cue, [])).toBe(cue === 'coins' ? 300 : 0);
+    }
+    expect(cueDelayMs('coins', [])).toBe(correctFlash);
+  });
+
+  it('has a recipe for every cue', () => {
+    expect(Object.keys(CUE_RECIPES).sort()).toEqual([...ALL_CUES].sort());
   });
 });
 

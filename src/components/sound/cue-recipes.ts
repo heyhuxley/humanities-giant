@@ -67,10 +67,48 @@ export const CUE_RECIPES: Readonly<Record<CueName, CueRecipe>> = Object.freeze({
     { freq: 784, startMs: 940, durationMs: 330, gain: 0.32, type: 'triangle' },
     { freq: 1047, startMs: 1160, durationMs: 520, gain: 0.35, type: 'sine' },
   ], 1720),
-  lifeline: recipe([
-    { freq: 660, startMs: 0, durationMs: 90, gain: 0.2, type: 'sine' },
-    { freq: 880, startMs: 105, durationMs: 115, gain: 0.22, type: 'triangle' },
-  ], 245),
+  walkaway: recipe([
+    { freq: 392, startMs: 0, durationMs: 180, gain: 0.18, type: 'triangle' },
+    { freq: 494, startMs: 95, durationMs: 210, gain: 0.17, type: 'triangle' },
+    { freq: 587, startMs: 190, durationMs: 260, gain: 0.19, type: 'sine' },
+  ], 480),
+  fiftyfifty: recipe([
+    {
+      freq: 740,
+      startMs: 0,
+      durationMs: 120,
+      gain: 0.18,
+      type: 'sine',
+      glideToFreq: 494,
+    },
+    {
+      freq: 587,
+      startMs: 105,
+      durationMs: 135,
+      gain: 0.16,
+      type: 'triangle',
+      glideToFreq: 392,
+    },
+  ], 260),
+  phone: recipe([
+    { freq: 784, startMs: 0, durationMs: 150, gain: 0.2, type: 'sine' },
+    { freq: 1047, startMs: 190, durationMs: 180, gain: 0.2, type: 'sine' },
+  ], 410),
+  audience: recipe([
+    {
+      freq: 220,
+      startMs: 0,
+      durationMs: 620,
+      gain: 0.16,
+      type: 'sine',
+      glideToFreq: 440,
+    },
+  ], 660),
+  coins: recipe([
+    { freq: 1319, startMs: 0, durationMs: 65, gain: 0.18, type: 'sine' },
+    { freq: 1568, startMs: 75, durationMs: 65, gain: 0.18, type: 'sine' },
+    { freq: 1976, startMs: 150, durationMs: 70, gain: 0.2, type: 'sine' },
+  ], 240),
   tick: recipe([
     { freq: 1760, startMs: 0, durationMs: 45, gain: 0.12, type: 'sine' },
   ], 60),

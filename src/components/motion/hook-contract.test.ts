@@ -51,6 +51,8 @@ describe('motion hook contracts', () => {
     expect(countdown).toContain('data-seconds-left');
     expect(stage).toContain("'stage-motion'");
     expect(stage).toContain('data-milestone');
+    expect(stage).toContain('data-finish-reason');
+    expect(stage).toContain('finishReason: finishReason ?? null');
     expect(findDataAttributeEmitters(
       '[data-stage="countdown-bar"]',
       componentSources,

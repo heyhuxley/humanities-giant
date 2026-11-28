@@ -26,6 +26,7 @@ import {
   findParticipantIdentifierMatches,
   findRawColorLiteralFiles,
   findRawCssColorLiteralViolations,
+  findSoundBoundaryViolations,
   findStageBoundaryViolations,
   findVotesTableReads,
   isActionFile,
@@ -493,6 +494,7 @@ describe('session import boundaries', () => {
       'src/components/sound/cue-map.ts',
       'src/components/sound/cue-recipes.ts',
       'src/components/sound/preference.ts',
+      'src/components/sound/engine-math.ts',
     ]) {
       const file = files.find((entry) => entry.path === path);
       expect(file).toBeDefined();
@@ -566,6 +568,46 @@ describe('session import boundaries', () => {
     expect(fakeFiles[0].source).toContain('correctIndex');
     expect(fakeFiles[1].source).toContain('Date.now');
     expect(fakeFiles[2].source).toContain('fetch(');
+  });
+
+  it('keeps sound math pure and confines audio APIs to the engine', () => {
+    const fakeFiles: SourceFile[] = [
+      {
+        path: 'src/components/sound/engine-math.ts',
+        source: [
+          "import React from 'react';",
+          'const unsafe = [window, document, AudioContext, Date.now, Math.random, setTimeout, setInterval];',
+        ].join(' '),
+      },
+      {
+        path: 'src/components/sound/other.ts',
+        source: 'const timer = setTimeout(() => {}, 1); const interval = setInterval(() => {}, 1);',
+      },
+      {
+        path: 'src/components/other.ts',
+        source: "const context = new AudioContext(); const sound = new Audio(); fetch('/audio/tick.mp3');",
+      },
+      {
+        path: 'src/components/sound/sound-engine.ts',
+        source: 'const context = new AudioContext(); fetch(CUE_FILE(cue));',
+      },
+    ];
+    expect(findSoundBoundaryViolations(fakeFiles)).toEqual([
+      'src/components/other.ts:audio-api',
+      'src/components/sound/engine-math.ts:audio-api',
+      'src/components/sound/engine-math.ts:import:react',
+      'src/components/sound/engine-math.ts:text:AudioContext',
+      'src/components/sound/engine-math.ts:text:Date.now',
+      'src/components/sound/engine-math.ts:text:Math.random',
+      'src/components/sound/engine-math.ts:text:React',
+      'src/components/sound/engine-math.ts:text:document',
+      'src/components/sound/engine-math.ts:text:setInterval',
+      'src/components/sound/engine-math.ts:text:setTimeout',
+      'src/components/sound/engine-math.ts:text:window',
+      'src/components/sound/engine-math.ts:timer',
+      'src/components/sound/other.ts:timer',
+    ]);
+    expect(findSoundBoundaryViolations(files)).toEqual([]);
   });
 
   it('imports StageMotion only as a component on the play page', () => {

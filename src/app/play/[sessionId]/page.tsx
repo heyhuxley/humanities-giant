@@ -256,7 +256,11 @@ export default async function PlayPage({
 	) : null;
 	
 	return (
-		<StageMotion snapshot={motionSnapshot} milestone={milestone}>
+		<StageMotion
+			snapshot={motionSnapshot}
+			milestone={milestone}
+			finishReason={publicState.finishReason}
+		>
 			<main
 				id="main"
 				tabIndex={-1}

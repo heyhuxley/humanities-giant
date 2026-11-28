@@ -28,7 +28,22 @@ describe('stage motion dispatch', () => {
       events: ['reveal_correct', 'ladder_step'],
       position: 5,
       milestone: true,
+      finishReason: null,
     });
     expect(detail?.events).not.toBe(events);
+  });
+
+  it('includes the supplied finish reason in dispatch details', () => {
+    expect(stageMotionDispatch(
+      ['final_result'],
+      snapshot(5),
+      false,
+      'walked_away',
+    )).toEqual({
+      events: ['final_result'],
+      position: 5,
+      milestone: false,
+      finishReason: 'walked_away',
+    });
   });
 });

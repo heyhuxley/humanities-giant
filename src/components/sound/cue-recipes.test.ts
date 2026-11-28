@@ -1,23 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CUE_RECIPES } from './cue-recipes';
-import { type CueName } from './cue-map';
-
-const CUE_NAMES: CueName[] = [
-  'question',
-  'lock',
-  'correct',
-  'wrong',
-  'timeout',
-  'milestone',
-  'win',
-  'lifeline',
-  'tick',
-];
+import { ALL_CUES, cueMaxMs } from './cue-map';
 
 describe('cue recipes', () => {
   it('defines a deeply frozen recipe for every cue name', () => {
-    expect(Object.keys(CUE_RECIPES).sort()).toEqual([...CUE_NAMES].sort());
-    for (const cue of CUE_NAMES) {
+    expect(Object.keys(CUE_RECIPES).sort()).toEqual([...ALL_CUES].sort());
+    for (const cue of ALL_CUES) {
       const current = CUE_RECIPES[cue];
       expect(Object.isFrozen(current)).toBe(true);
       expect(Object.isFrozen(current.notes)).toBe(true);
@@ -26,10 +14,12 @@ describe('cue recipes', () => {
   });
 
   it('keeps every note within its frequency, timing, and gain bounds', () => {
-    for (const [cue, current] of Object.entries(CUE_RECIPES)) {
+    for (const cue of ALL_CUES) {
+      const current = CUE_RECIPES[cue];
       expect(Number.isFinite(current.totalMs), cue).toBe(true);
       expect(current.totalMs, cue).toBeGreaterThan(0);
       expect(current.totalMs, cue).toBeLessThanOrEqual(3000);
+      expect(current.totalMs, cue).toBeLessThanOrEqual(cueMaxMs[cue]);
       if (cue === 'tick') expect(current.totalMs).toBeLessThanOrEqual(120);
 
       for (const note of current.notes) {
