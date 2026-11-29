@@ -13,6 +13,36 @@ export type CueName =
   | 'audience'
   | 'coins';
 
+export const BED_CUES = Object.freeze(['question', 'lock'] as const);
+export type BedCue = typeof BED_CUES[number];
+
+export function isBedCue(cue: CueName): cue is BedCue {
+  return cue === 'question' || cue === 'lock';
+}
+
+export const BED_PHASE: Readonly<Record<BedCue, string>> = Object.freeze({
+  question: 'question_active',
+  lock: 'locked',
+});
+
+export function bedStillValid(bed: BedCue, phase: string | null): boolean {
+  return phase !== null && phase === BED_PHASE[bed];
+}
+
+export function nextBed(cues: CueName[], phase: string | null): BedCue | null {
+  for (const cue of cues) {
+    if (isBedCue(cue) && bedStillValid(cue, phase)) return cue;
+  }
+  return null;
+}
+
+export const BED_FADE_IN_MS = 300;
+export const BED_FADE_OUT_MS = 300;
+export const BED_GAIN = 0.35;
+export const BED_DUCK_GAIN = 0.15;
+export const BED_DUCK_RESTORE_MS = 400;
+export const BED_SAFETY_MAX_MS = 180_000;
+
 export const ALL_CUES: readonly CueName[] = Object.freeze([
   'question',
   'lock',
@@ -49,9 +79,7 @@ export const PRELOAD_ORDER: readonly CueName[] = Object.freeze([
   'audience',
 ]);
 
-export const cueMaxMs: Readonly<Record<CueName, number>> = Object.freeze({
-  question: 3000,
-  lock: 1500,
+export const cueMaxMs: Readonly<Record<Exclude<CueName, BedCue>, number>> = Object.freeze({
   tick: 150,
   correct: 3000,
   milestone: 4500,

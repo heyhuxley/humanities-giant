@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALL_CUES,
+  BED_CUES,
+  BED_DUCK_GAIN,
+  BED_DUCK_RESTORE_MS,
+  BED_FADE_IN_MS,
+  BED_FADE_OUT_MS,
+  BED_GAIN,
+  BED_PHASE,
+  BED_SAFETY_MAX_MS,
   CUE_FILE,
+  bedStillValid,
   cueDelayMs,
   cueMaxMs,
   cuesForBatch,
+  isBedCue,
+  nextBed,
   PRELOAD_ORDER,
   shouldTick,
   type CueName,
@@ -145,10 +156,8 @@ describe('cue definitions', () => {
     for (const cue of ALL_CUES) expect(CUE_FILE(cue)).toBe(`/audio/${cue}.mp3`);
   });
 
-  it('sets a positive finite playback limit for every cue and bounds tick', () => {
+  it('sets a positive finite playback limit for every one-shot cue and bounds tick', () => {
     expect(cueMaxMs).toEqual({
-      question: 3000,
-      lock: 1500,
       tick: 150,
       correct: 3000,
       milestone: 4500,
@@ -161,7 +170,7 @@ describe('cue definitions', () => {
       audience: 3500,
       coins: 1500,
     });
-    for (const cue of ALL_CUES) {
+    for (const cue of Object.keys(cueMaxMs) as Exclude<CueName, 'question' | 'lock'>[]) {
       expect(Number.isFinite(cueMaxMs[cue])).toBe(true);
       expect(cueMaxMs[cue]).toBeGreaterThan(0);
     }
@@ -176,7 +185,69 @@ describe('cue definitions', () => {
   });
 
   it('has a recipe for every cue', () => {
-    expect(Object.keys(CUE_RECIPES).sort()).toEqual([...ALL_CUES].sort());
+    expect(Object.keys(CUE_RECIPES).sort()).toEqual(
+      ALL_CUES.filter((cue) => cue !== 'question' && cue !== 'lock').sort(),
+    );
+  });
+});
+
+describe('bed cues', () => {
+  it('defines the question and lock beds', () => {
+    expect(BED_CUES).toEqual(['question', 'lock']);
+    expect(BED_PHASE).toEqual({
+      question: 'question_active',
+      lock: 'locked',
+    });
+    expect(BED_CUES.every(isBedCue)).toBe(true);
+    for (const cue of ALL_CUES.filter((entry) => entry !== 'question' && entry !== 'lock')) {
+      expect(isBedCue(cue)).toBe(false);
+    }
+  });
+
+  it.each([
+    ['question', 'waiting', false],
+    ['question', 'question_active', true],
+    ['question', 'locked', false],
+    ['question', 'revealed', false],
+    ['question', 'finished', false],
+    ['question', 'unknown', false],
+    ['question', null, false],
+    ['lock', 'waiting', false],
+    ['lock', 'question_active', false],
+    ['lock', 'locked', true],
+    ['lock', 'revealed', false],
+    ['lock', 'finished', false],
+    ['lock', 'unknown', false],
+    ['lock', null, false],
+  ] as const)('checks the %s bed in phase %s', (bed, phase, expected) => {
+    expect(bedStillValid(bed, phase)).toBe(expected);
+  });
+
+  it.each([
+    [['question'], 'question_active', 'question'],
+    [['question'], 'locked', null],
+    [['lock'], 'locked', 'lock'],
+    [['question', 'lock'], 'locked', 'lock'],
+    [['correct'], 'question_active', null],
+    [[], 'question_active', null],
+  ] as const)('selects the first phase matching bed', (cues, phase, expected) => {
+    expect(nextBed([...cues], phase)).toBe(expected);
+  });
+
+  it('keeps bed levels and timing finite and ordered', () => {
+    for (const value of [
+      BED_FADE_IN_MS,
+      BED_FADE_OUT_MS,
+      BED_GAIN,
+      BED_DUCK_GAIN,
+      BED_DUCK_RESTORE_MS,
+      BED_SAFETY_MAX_MS,
+    ]) {
+      expect(Number.isFinite(value)).toBe(true);
+      expect(value).toBeGreaterThan(0);
+    }
+    expect(BED_DUCK_GAIN).toBeLessThan(BED_GAIN);
+    expect(BED_SAFETY_MAX_MS).toBeGreaterThanOrEqual(60_000);
   });
 });
 

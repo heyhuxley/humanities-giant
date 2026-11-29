@@ -1,4 +1,10 @@
-import type { CueName } from './cue-map';
+import {
+  BED_DUCK_RESTORE_MS,
+  BED_FADE_IN_MS,
+  BED_SAFETY_MAX_MS,
+  isBedCue,
+  type CueName,
+} from './cue-map';
 
 export const MAX_CUE_DELAY_MS = 2000;
 export const MAX_AUDIO_FILE_BYTES = 1_500_000;
@@ -53,8 +59,52 @@ export function decideConcurrency(
   cue: CueName,
   overlappingCues: readonly CueName[],
 ): ConcurrencyDecision {
-  if (overlappingCues.length < MAX_CONCURRENT_CUES) return 'allow';
+  const countedCues = overlappingCues.filter((overlappingCue) => !isBedCue(overlappingCue));
+  if (countedCues.length < MAX_CONCURRENT_CUES) return 'allow';
   if (cue === 'tick') return 'drop';
-  if (overlappingCues.includes('tick')) return 'replace-tick';
+  if (countedCues.includes('tick')) return 'replace-tick';
   return 'drop';
+}
+
+export function planBedStart(nowSec: number): {
+  startAt: number;
+  fadeInEnd: number;
+  safetyStopAt: number;
+} {
+  return {
+    startAt: nowSec,
+    fadeInEnd: nowSec + BED_FADE_IN_MS / 1000,
+    safetyStopAt: nowSec + BED_SAFETY_MAX_MS / 1000,
+  };
+}
+
+export function planBedStop(nowSec: number, fadeOutMs: number): {
+  fadeStart: number;
+  stopAt: number;
+} {
+  const durationMs = Number.isFinite(fadeOutMs) ? Math.max(0, fadeOutMs) : 0;
+  return {
+    fadeStart: nowSec,
+    stopAt: nowSec + durationMs / 1000,
+  };
+}
+
+export function planDuck(nowSec: number, cueLengthMs: number): {
+  duckStart: number;
+  duckEnd: number;
+  restoreEnd: number;
+} {
+  const durationMs = Number.isFinite(cueLengthMs)
+    ? Math.min(MAX_CUE_DELAY_MS, Math.max(0, cueLengthMs))
+    : 0;
+  const duckEnd = nowSec + durationMs / 1000;
+  return {
+    duckStart: nowSec,
+    duckEnd,
+    restoreEnd: duckEnd + BED_DUCK_RESTORE_MS / 1000,
+  };
+}
+
+export function shouldDuck(cue: CueName): boolean {
+  return cue !== 'tick' && !isBedCue(cue);
 }

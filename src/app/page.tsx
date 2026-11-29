@@ -1,5 +1,5 @@
-import { JoinForm } from './join/join-form';
+import {JoinForm} from './join/join-form';
 
 export default function Home() {
-  return <JoinForm />;
+	return <JoinForm/>;
 }

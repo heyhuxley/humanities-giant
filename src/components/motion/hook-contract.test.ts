@@ -42,10 +42,19 @@ describe('motion hook contracts', () => {
       join(process.cwd(), 'src/components/motion/stage-motion.tsx'),
       'utf8',
     );
+    const motionPlan = readFileSync(
+      join(process.cwd(), 'src/components/motion/motion-plan.ts'),
+      'utf8',
+    );
     const componentSources = [
       ...sourceFiles(join(process.cwd(), 'src/app')),
       ...sourceFiles(join(process.cwd(), 'src/components')),
     ].filter((file) => !/\.test\.tsx?$/.test(file.path));
+    const phaseContractSources = componentSources.map((file) =>
+      file.path === 'src/components/motion/stage-motion.tsx'
+        ? { ...file, source: `${file.source}\n${motionPlan}` }
+        : file,
+    );
 
     expect(countdown).toContain('data-stage="countdown-bar"');
     expect(countdown).toContain('data-seconds-left');
@@ -53,6 +62,10 @@ describe('motion hook contracts', () => {
     expect(stage).toContain('data-milestone');
     expect(stage).toContain('data-finish-reason');
     expect(stage).toContain('finishReason: finishReason ?? null');
+    expect(stage).toContain('data-phase={snapshot.status}');
+    expect(stage).toMatch(/finishReason:\s*finishReason \?\? null/);
+    expect(motionPlan).toContain("'question_active'");
+    expect(motionPlan).toContain("'locked'");
     expect(findDataAttributeEmitters(
       '[data-stage="countdown-bar"]',
       componentSources,
@@ -65,6 +78,13 @@ describe('motion hook contracts', () => {
     ).map((emitter) => emitter.filePath)).toContain(
       'src/components/countdown-timer.tsx',
     );
+    for (const phase of ['question_active', 'locked']) {
+      const emitter = findDataAttributeEmitters(
+        `[data-phase="${phase}"]`,
+        phaseContractSources,
+      ).find((entry) => entry.filePath === 'src/components/motion/stage-motion.tsx');
+      expect(emitter?.kind).toBe('dynamic');
+    }
   });
 
   it('extracts and matches data attribute selectors against real JSX sources', () => {

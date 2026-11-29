@@ -1,4 +1,4 @@
-import type { CueName } from './cue-map';
+import { type BedCue, type CueName } from './cue-map';
 
 export type CueNote = {
   freq: number;
@@ -21,13 +21,7 @@ function recipe(notes: CueNote[], totalMs: number): CueRecipe {
   });
 }
 
-export const CUE_RECIPES: Readonly<Record<CueName, CueRecipe>> = Object.freeze({
-  question: recipe([
-    { freq: 110, startMs: 0, durationMs: 190, gain: 0.32, type: 'triangle' },
-  ], 220),
-  lock: recipe([
-    { freq: 65, startMs: 0, durationMs: 210, gain: 0.45, type: 'sine' },
-  ], 250),
+export const CUE_RECIPES: Readonly<Record<Exclude<CueName, BedCue>, CueRecipe>> = Object.freeze({
   correct: recipe([
     { freq: 523, startMs: 0, durationMs: 150, gain: 0.3, type: 'triangle' },
     { freq: 659, startMs: 115, durationMs: 165, gain: 0.3, type: 'triangle' },
@@ -112,4 +106,25 @@ export const CUE_RECIPES: Readonly<Record<CueName, CueRecipe>> = Object.freeze({
   tick: recipe([
     { freq: 1760, startMs: 0, durationMs: 45, gain: 0.12, type: 'sine' },
   ], 60),
+});
+
+export type BedOscillator = {
+  freq: number;
+  gain: number;
+  type: 'sine';
+};
+
+function bedOscillators(entries: BedOscillator[]): readonly BedOscillator[] {
+  return Object.freeze(entries.map((oscillator) => Object.freeze({ ...oscillator })));
+}
+
+export const BED_FALLBACKS: Readonly<Record<BedCue, readonly BedOscillator[]>> = Object.freeze({
+  question: bedOscillators([
+    { freq: 110, gain: 0.06, type: 'sine' },
+    { freq: 165, gain: 0.06, type: 'sine' },
+  ]),
+  lock: bedOscillators([
+    { freq: 82, gain: 0.07, type: 'sine' },
+    { freq: 87, gain: 0.07, type: 'sine' },
+  ]),
 });

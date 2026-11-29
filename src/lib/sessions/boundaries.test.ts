@@ -530,6 +530,7 @@ describe('session import boundaries', () => {
     }
 
     const controllerImporters = files.filter((file) =>
+      !/\.test\.tsx?$/.test(file.path) &&
       extractImports(file.source).some((specifier) =>
         resolveSpecifier(specifier, file.path) === 'src/components/sound/sound-controller',
       ),
@@ -580,6 +581,10 @@ describe('session import boundaries', () => {
         ].join(' '),
       },
       {
+        path: 'src/components/sound/cue-map.ts',
+        source: 'const unsafeClock = Date.now();',
+      },
+      {
         path: 'src/components/sound/other.ts',
         source: 'const timer = setTimeout(() => {}, 1); const interval = setInterval(() => {}, 1);',
       },
@@ -591,9 +596,20 @@ describe('session import boundaries', () => {
         path: 'src/components/sound/sound-engine.ts',
         source: 'const context = new AudioContext(); fetch(CUE_FILE(cue));',
       },
+      {
+        path: 'src/components/other-bed.ts',
+        source: "export const BED_GAIN = 0.3; engine.startBed('question'); engine.stopBed();",
+      },
+      {
+        path: 'src/components/sound/sound-controller.tsx',
+        source: "const selector = '[data-phase]';",
+      },
     ];
     expect(findSoundBoundaryViolations(fakeFiles)).toEqual([
+      'src/components/other-bed.ts:bed-definition',
+      'src/components/other-bed.ts:bed-engine-call',
       'src/components/other.ts:audio-api',
+      'src/components/sound/cue-map.ts:text:Date.now',
       'src/components/sound/engine-math.ts:audio-api',
       'src/components/sound/engine-math.ts:import:react',
       'src/components/sound/engine-math.ts:text:AudioContext',
@@ -606,6 +622,7 @@ describe('session import boundaries', () => {
       'src/components/sound/engine-math.ts:text:window',
       'src/components/sound/engine-math.ts:timer',
       'src/components/sound/other.ts:timer',
+      'src/components/sound/sound-controller.tsx:data-phase-use',
     ]);
     expect(findSoundBoundaryViolations(files)).toEqual([]);
   });

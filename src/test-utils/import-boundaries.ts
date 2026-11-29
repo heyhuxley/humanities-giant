@@ -527,6 +527,8 @@ export function findSoundBoundaryViolations(
   const soundDirectory = 'src/components/sound';
   const enginePath = `${soundDirectory}/sound-engine.ts`;
   const mathPath = `${soundDirectory}/engine-math.ts`;
+  const cueMapPath = `${soundDirectory}/cue-map.ts`;
+  const controllerPath = `${soundDirectory}/sound-controller.tsx`;
   const pureMathTokens = [
     'React',
     'window',
@@ -537,6 +539,7 @@ export function findSoundBoundaryViolations(
     'setTimeout',
     'setInterval',
   ];
+  const bedDefinitions = /^\s*export\s+const\s+(?:BED_CUES|BED_PHASE|BED_FADE_IN_MS|BED_FADE_OUT_MS|BED_GAIN|BED_DUCK_GAIN|BED_DUCK_RESTORE_MS|BED_SAFETY_MAX_MS|BED_FALLBACKS)\b/m;
 
   for (const file of files) {
     const filePath = normalizedPath(file.path);
@@ -544,7 +547,7 @@ export function findSoundBoundaryViolations(
       if (/\b(?:setTimeout|setInterval)\b/.test(file.source)) {
         violations.push(`${filePath}:timer`);
       }
-      if (filePath === mathPath) {
+      if (filePath === mathPath || filePath === cueMapPath) {
         for (const specifier of extractImports(file.source)) {
           if (specifier === 'react' || specifier.startsWith('react/')) {
             violations.push(`${filePath}:import:${specifier}`);
@@ -553,6 +556,28 @@ export function findSoundBoundaryViolations(
         for (const token of pureMathTokens) {
           if (file.source.includes(token)) violations.push(`${filePath}:text:${token}`);
         }
+      }
+    }
+
+    if (
+      !isTestFile(filePath) &&
+      !filePath.startsWith('src/test-utils/') &&
+      !isUnder(filePath, soundDirectory)
+    ) {
+      if (bedDefinitions.test(file.source)) {
+        violations.push(`${filePath}:bed-definition`);
+      }
+      if (/\.\s*(?:startBed|stopBed)\s*\(/.test(file.source)) {
+        violations.push(`${filePath}:bed-engine-call`);
+      }
+    }
+
+    if (filePath === controllerPath) {
+      const allowedDataPhaseUses = file.source
+        .replace("attributeFilter: ['data-phase']", '')
+        .replaceAll("getAttribute('data-phase')", '');
+      if (allowedDataPhaseUses.includes('data-phase')) {
+        violations.push(`${filePath}:data-phase-use`);
       }
     }
 
@@ -664,7 +689,10 @@ function eligibleEmitterFile(filePath: string): boolean {
   if (!/\.(?:ts|tsx)$/i.test(path)) return false;
   if (isTestFile(path)) return false;
   if (path.startsWith('src/test-utils/')) return false;
-  if (isUnder(path, 'src/components/motion')) return false;
+  if (
+    isUnder(path, 'src/components/motion') &&
+    path !== 'src/components/motion/stage-motion.tsx'
+  ) return false;
   return isUnder(path, 'src/app') || isUnder(path, 'src/components');
 }
 

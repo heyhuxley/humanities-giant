@@ -1,7 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { cueDelayMs, cuesForBatch, shouldTick } from './cue-map';
+import {
+  bedStillValid,
+  cueDelayMs,
+  cuesForBatch,
+  isBedCue,
+  nextBed,
+  shouldTick,
+} from './cue-map';
 import { parseStoredPreference, serializePreference } from './preference';
 import { createSoundEngine } from './sound-engine';
 
@@ -31,6 +38,46 @@ export function addDocumentGestureListenerOnce(
   };
 }
 
+export type StagePhaseObserverState = {
+  root: Pick<Element, 'getAttribute'> | null;
+  observer: MutationObserver | null;
+};
+
+export function addStagePhaseObserverOnce(
+  state: StagePhaseObserverState,
+  root: Pick<Element, 'getAttribute'>,
+  onPhaseChange: (phase: string | null) => void,
+  createObserver: (
+    root: Pick<Element, 'getAttribute'>,
+    callback: MutationCallback,
+  ) => MutationObserver = (observedRoot, callback) => {
+    const observer = new MutationObserver(callback);
+    if (observedRoot instanceof Element) {
+      observer.observe(observedRoot, {
+        attributes: true,
+        attributeFilter: ['data-phase'],
+      });
+    }
+    return observer;
+  },
+): void {
+  if (state.root === root && state.observer !== null) return;
+  state.observer?.disconnect();
+  const observer = createObserver(root, (records) => {
+    if (records.some((record) => record.type === 'attributes')) {
+      onPhaseChange(root.getAttribute('data-phase'));
+    }
+  });
+  state.root = root;
+  state.observer = observer;
+}
+
+export function disconnectStagePhaseObserver(state: StagePhaseObserverState): void {
+  state.observer?.disconnect();
+  state.root = null;
+  state.observer = null;
+}
+
 export function SoundController() {
   const engineRef = useRef(createSoundEngine());
   const enabledRef = useRef(false);
@@ -38,6 +85,10 @@ export function SoundController() {
   const [unlocked, setUnlocked] = useState(false);
   const countdownObserverRef = useRef<MutationObserver | null>(null);
   const bodyObserverRef = useRef<MutationObserver | null>(null);
+  const phaseObserverRef = useRef<StagePhaseObserverState>({
+    root: null,
+    observer: null,
+  });
   const previousSecondsRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -70,6 +121,7 @@ export function SoundController() {
 
   useEffect(() => {
     const engine = engineRef.current;
+    const phaseObserverState = phaseObserverRef.current;
     const onStageMotion = (event: Event) => {
       if (!enabledRef.current || !engine.isUnlocked()) return;
       if (!(event instanceof CustomEvent)) return;
@@ -82,14 +134,30 @@ export function SoundController() {
       ) {
         return;
       }
+      if (!(event.target instanceof Element)) return;
+      const root = event.target.closest('[data-stage-motion]');
+      if (root === null) return;
+      addStagePhaseObserverOnce(
+        phaseObserverState,
+        root,
+        (phase) => {
+          const currentBed = engine.currentBed();
+          if (currentBed !== null && !bedStillValid(currentBed, phase)) {
+            engine.stopBed();
+          }
+        },
+      );
       const cues = cuesForBatch(detail.events, {
         position: detail.position,
         milestone: detail.milestone,
         finishReason: detail.finishReason ?? null,
       });
       for (const cue of cues) {
+        if (isBedCue(cue)) continue;
         engine.play(cue, { delayMs: cueDelayMs(cue, detail.events) });
       }
+      const bed = nextBed(cues, root.getAttribute('data-phase'));
+      if (bed !== null) engine.startBed(bed);
     };
 
     document.addEventListener('stage-motion', onStageMotion);
@@ -132,6 +200,7 @@ export function SoundController() {
       bodyObserverRef.current?.disconnect();
       countdownObserverRef.current = null;
       bodyObserverRef.current = null;
+      disconnectStagePhaseObserver(phaseObserverState);
       engine.dispose();
     };
   }, []);
@@ -153,6 +222,8 @@ export function SoundController() {
       return;
     }
 
+    disconnectStagePhaseObserver(phaseObserverRef.current);
+    engine.stopBed();
     engine.stopAll();
     enabledRef.current = false;
     setEnabled(false);

@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { CUE_RECIPES } from './cue-recipes';
-import { ALL_CUES, cueMaxMs } from './cue-map';
+import { BED_FALLBACKS, CUE_RECIPES } from './cue-recipes';
+import {
+  ALL_CUES,
+  BED_CUES,
+  cueMaxMs,
+  type BedCue,
+  type CueName,
+} from './cue-map';
+
+function isOneShotCue(cue: CueName): cue is Exclude<CueName, BedCue> {
+  return cue !== 'question' && cue !== 'lock';
+}
 
 describe('cue recipes', () => {
-  it('defines a deeply frozen recipe for every cue name', () => {
-    expect(Object.keys(CUE_RECIPES).sort()).toEqual([...ALL_CUES].sort());
-    for (const cue of ALL_CUES) {
+  it('defines a deeply frozen recipe for every one-shot cue', () => {
+    const oneShotCues = ALL_CUES.filter(isOneShotCue);
+    expect(Object.keys(CUE_RECIPES).sort()).toEqual([...oneShotCues].sort());
+    for (const cue of oneShotCues) {
       const current = CUE_RECIPES[cue];
       expect(Object.isFrozen(current)).toBe(true);
       expect(Object.isFrozen(current.notes)).toBe(true);
@@ -14,7 +25,8 @@ describe('cue recipes', () => {
   });
 
   it('keeps every note within its frequency, timing, and gain bounds', () => {
-    for (const cue of ALL_CUES) {
+    const oneShotCues = ALL_CUES.filter(isOneShotCue);
+    for (const cue of oneShotCues) {
       const current = CUE_RECIPES[cue];
       expect(Number.isFinite(current.totalMs), cue).toBe(true);
       expect(current.totalMs, cue).toBeGreaterThan(0);
@@ -41,5 +53,29 @@ describe('cue recipes', () => {
         }
       }
     }
+  });
+
+  it('defines deeply frozen, low gain oscillators for both beds', () => {
+    expect(Object.keys(BED_FALLBACKS).sort()).toEqual([...BED_CUES].sort());
+    expect(Object.isFrozen(BED_FALLBACKS)).toBe(true);
+    for (const bed of BED_CUES) {
+      expect(Object.isFrozen(BED_FALLBACKS[bed])).toBe(true);
+      for (const oscillator of BED_FALLBACKS[bed]) {
+        expect(Object.isFrozen(oscillator)).toBe(true);
+        expect(oscillator.freq).toBeGreaterThanOrEqual(40);
+        expect(oscillator.freq).toBeLessThanOrEqual(4000);
+        expect(oscillator.gain).toBeGreaterThan(0);
+        expect(oscillator.gain).toBeLessThanOrEqual(0.1);
+        expect(oscillator.type).toBe('sine');
+      }
+    }
+    expect(BED_FALLBACKS.question).toEqual([
+      { freq: 110, gain: 0.06, type: 'sine' },
+      { freq: 165, gain: 0.06, type: 'sine' },
+    ]);
+    expect(BED_FALLBACKS.lock).toEqual([
+      { freq: 82, gain: 0.07, type: 'sine' },
+      { freq: 87, gain: 0.07, type: 'sine' },
+    ]);
   });
 });
