@@ -86,6 +86,8 @@ describe('engine math', () => {
     [5, 0, { duckStart: 5, duckEnd: 5, restoreEnd: 5.4 }],
     [5, 2400, { duckStart: 5, duckEnd: 7, restoreEnd: 7.4 }],
     [5, -1, { duckStart: 5, duckEnd: 5, restoreEnd: 5.4 }],
+    [5, Number.NaN, { duckStart: 5, duckEnd: 5, restoreEnd: 5.4 }],
+    [5, Number.POSITIVE_INFINITY, { duckStart: 5, duckEnd: 5, restoreEnd: 5.4 }],
   ])('plans a duck at %s for %s milliseconds', (now, length, expected) => {
     expect(planDuck(now, length)).toEqual(expected);
   });
@@ -100,5 +102,7 @@ describe('engine math', () => {
     expect(Object.values(planBedStart(1)).every(Number.isFinite)).toBe(true);
     expect(Object.values(planBedStop(1, 200)).every(Number.isFinite)).toBe(true);
     expect(Object.values(planDuck(1, 200)).every(Number.isFinite)).toBe(true);
+    expect(Object.values(planBedStop(1, Number.NaN)).every(Number.isFinite)).toBe(true);
+    expect(Object.values(planDuck(1, Number.NaN)).every(Number.isFinite)).toBe(true);
   });
 });

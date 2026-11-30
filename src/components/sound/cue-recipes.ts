@@ -118,13 +118,21 @@ function bedOscillators(entries: BedOscillator[]): readonly BedOscillator[] {
   return Object.freeze(entries.map((oscillator) => Object.freeze({ ...oscillator })));
 }
 
-export const BED_FALLBACKS: Readonly<Record<BedCue, readonly BedOscillator[]>> = Object.freeze({
-  question: bedOscillators([
-    { freq: 110, gain: 0.06, type: 'sine' },
-    { freq: 165, gain: 0.06, type: 'sine' },
-  ]),
-  lock: bedOscillators([
-    { freq: 82, gain: 0.07, type: 'sine' },
-    { freq: 87, gain: 0.07, type: 'sine' },
-  ]),
+export type BedFallback = {
+  oscillators: readonly BedOscillator[];
+};
+
+export const BED_FALLBACKS: Readonly<Record<BedCue, Readonly<BedFallback>>> = Object.freeze({
+  question: Object.freeze({
+    oscillators: bedOscillators([
+      { freq: 110, gain: 0.06, type: 'sine' },
+      { freq: 165, gain: 0.06, type: 'sine' },
+    ]),
+  }),
+  lock: Object.freeze({
+    oscillators: bedOscillators([
+      { freq: 82, gain: 0.07, type: 'sine' },
+      { freq: 87, gain: 0.07, type: 'sine' },
+    ]),
+  }),
 });

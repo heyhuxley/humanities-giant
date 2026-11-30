@@ -547,6 +547,29 @@ export function findSoundBoundaryViolations(
       if (/\b(?:setTimeout|setInterval)\b/.test(file.source)) {
         violations.push(`${filePath}:timer`);
       }
+      if (!isTestFile(filePath)) {
+        for (const forbidden of [
+          ['correct', 'Index'].join(''),
+          ['correct', '_index'].join(''),
+          'hintIsCorrect',
+          'votes',
+          'participant_id',
+          ['session', '_private'].join(''),
+          ['question', '_answers'].join(''),
+        ]) {
+          if (new RegExp(`\\b${escapeRegExp(forbidden)}\\b`).test(file.source)) {
+            violations.push(`${filePath}:text:${forbidden}`);
+          }
+        }
+        for (const specifier of extractImports(file.source)) {
+          if (specifier === 'react' || specifier.startsWith('react/')) continue;
+          if (specifier.startsWith('.')) {
+            const resolved = resolveSpecifier(specifier, filePath);
+            if (isUnder(resolved, soundDirectory)) continue;
+          }
+          violations.push(`${filePath}:import:${specifier}`);
+        }
+      }
       if (filePath === mathPath || filePath === cueMapPath) {
         for (const specifier of extractImports(file.source)) {
           if (specifier === 'react' || specifier.startsWith('react/')) {
@@ -567,7 +590,10 @@ export function findSoundBoundaryViolations(
       if (bedDefinitions.test(file.source)) {
         violations.push(`${filePath}:bed-definition`);
       }
-      if (/\.\s*(?:startBed|stopBed)\s*\(/.test(file.source)) {
+      if (
+        /\.\s*(?:startBed|stopBed)\s*\(/.test(file.source) ||
+        /\b(?:startBed|stopBed)\s*\(/.test(file.source)
+      ) {
         violations.push(`${filePath}:bed-engine-call`);
       }
     }

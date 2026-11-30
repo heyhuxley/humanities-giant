@@ -59,8 +59,10 @@ describe('cue recipes', () => {
     expect(Object.keys(BED_FALLBACKS).sort()).toEqual([...BED_CUES].sort());
     expect(Object.isFrozen(BED_FALLBACKS)).toBe(true);
     for (const bed of BED_CUES) {
-      expect(Object.isFrozen(BED_FALLBACKS[bed])).toBe(true);
-      for (const oscillator of BED_FALLBACKS[bed]) {
+      const fallback = BED_FALLBACKS[bed];
+      expect(Object.isFrozen(fallback)).toBe(true);
+      expect(Object.isFrozen(fallback.oscillators)).toBe(true);
+      for (const oscillator of fallback.oscillators) {
         expect(Object.isFrozen(oscillator)).toBe(true);
         expect(oscillator.freq).toBeGreaterThanOrEqual(40);
         expect(oscillator.freq).toBeLessThanOrEqual(4000);
@@ -69,13 +71,17 @@ describe('cue recipes', () => {
         expect(oscillator.type).toBe('sine');
       }
     }
-    expect(BED_FALLBACKS.question).toEqual([
-      { freq: 110, gain: 0.06, type: 'sine' },
-      { freq: 165, gain: 0.06, type: 'sine' },
-    ]);
-    expect(BED_FALLBACKS.lock).toEqual([
-      { freq: 82, gain: 0.07, type: 'sine' },
-      { freq: 87, gain: 0.07, type: 'sine' },
-    ]);
+    expect(BED_FALLBACKS.question).toEqual({
+      oscillators: [
+        { freq: 110, gain: 0.06, type: 'sine' },
+        { freq: 165, gain: 0.06, type: 'sine' },
+      ],
+    });
+    expect(BED_FALLBACKS.lock).toEqual({
+      oscillators: [
+        { freq: 82, gain: 0.07, type: 'sine' },
+        { freq: 87, gain: 0.07, type: 'sine' },
+      ],
+    });
   });
 });

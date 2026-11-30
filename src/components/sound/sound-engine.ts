@@ -182,7 +182,11 @@ export function createSoundEngine(): SoundEngine {
       const stopAt = immediate
         ? now
         : Math.min(timing.stopAt, bed.safetyStopAt);
-      bed.gain.gain.cancelAndHoldAtTime(now);
+      if (typeof bed.gain.gain.cancelAndHoldAtTime === 'function') {
+        bed.gain.gain.cancelAndHoldAtTime(now);
+      } else {
+        bed.gain.gain.cancelScheduledValues(now);
+      }
       if (stopAt <= now) {
         bed.gain.gain.setValueAtTime(0, now);
       } else {
@@ -225,7 +229,11 @@ export function createSoundEngine(): SoundEngine {
         : plan.duckEnd;
       const restoreEnd = duckEnd + BED_DUCK_RESTORE_MS / 1000;
 
-      bed.gain.gain.cancelAndHoldAtTime(now);
+      if (typeof bed.gain.gain.cancelAndHoldAtTime === 'function') {
+        bed.gain.gain.cancelAndHoldAtTime(now);
+      } else {
+        bed.gain.gain.cancelScheduledValues(now);
+      }
       if (overlaps) {
         bed.gain.gain.setValueAtTime(BED_DUCK_GAIN, Math.max(now, plan.duckStart));
       } else {
@@ -365,7 +373,7 @@ export function createSoundEngine(): SoundEngine {
         source.start(plan.startAt);
         source.stop(plan.safetyStopAt);
       } else {
-        for (const oscillatorSpec of BED_FALLBACKS[cue]) {
+        for (const oscillatorSpec of BED_FALLBACKS[cue].oscillators) {
           const oscillator = context.createOscillator();
           const oscillatorGain = context.createGain();
           oscillator.type = oscillatorSpec.type;

@@ -625,6 +625,21 @@ describe('session import boundaries', () => {
       'src/components/sound/sound-controller.tsx:data-phase-use',
     ]);
     expect(findSoundBoundaryViolations(files)).toEqual([]);
+
+    const soundOutsideCalls = files.filter((file) =>
+      !file.path.startsWith('src/components/sound/') &&
+      !/\.(?:test\.ts|test\.tsx)$/.test(file.path) &&
+      /\b(?:startBed|stopBed)\s*\(/.test(file.source),
+    ).map((file) => file.path);
+    expect(soundOutsideCalls).toEqual([]);
+
+    const bedDefinitionFiles = files.filter((file) =>
+      !/\.test\.tsx?$/.test(file.path) &&
+      /\bexport\s+const\s+(?:BED_CUES|BED_PHASE|BED_FADE_IN_MS|BED_FADE_OUT_MS|BED_GAIN|BED_DUCK_GAIN|BED_DUCK_RESTORE_MS|BED_SAFETY_MAX_MS|BED_FALLBACKS)\b/.test(file.source),
+    ).map((file) => file.path);
+    expect(bedDefinitionFiles.every((filePath) =>
+      filePath.startsWith('src/components/sound/'),
+    )).toBe(true);
   });
 
   it('imports StageMotion only as a component on the play page', () => {
