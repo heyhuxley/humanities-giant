@@ -12,6 +12,8 @@ import {
   findForbiddenPlayerLifelineFields,
   findGsapImportViolations,
   findCountUpOverlayChildren,
+  findDirectQuestionIdReads,
+  findImpureFormParserFiles,
   findImportsFromDirectories,
   findImportsOfFiles,
   findMotionIdentifierViolations,
@@ -23,6 +25,7 @@ import {
   findMotionTransitionsOutsideMotionPreference,
   findUnexpectedIdentifierFiles,
   findDynamicFromCalls,
+  findSignInParserOrderViolations,
   findParticipantIdentifierMatches,
   findRawColorLiteralFiles,
   findRawCssColorLiteralViolations,
@@ -337,6 +340,60 @@ describe('session import boundaries', () => {
     expect(paths.has('src/app/host/sessions/[id]/page.tsx')).toBe(true);
     expect(paths.has('src/app/host/sessions/[id]/actions.ts')).toBe(true);
     expect(checkBoundaries(files)).toEqual([]);
+  });
+
+  it('requires question ids and sign-in credentials to pass through pure parsers', () => {
+    const questionActions = files.find((file) =>
+      file.path === 'src/app/host/questions/actions.ts',
+    );
+    const signInPage = files.find((file) =>
+      file.path === 'src/app/host/sign-in/page.tsx',
+    );
+    const parserFiles = files.filter((file) =>
+      file.path === 'src/lib/questions/parse-question-id.ts' ||
+      file.path === 'src/lib/auth/parse-sign-in-form.ts',
+    );
+
+    expect(questionActions).toBeDefined();
+    expect(signInPage).toBeDefined();
+    expect(parserFiles).toHaveLength(2);
+    if (questionActions) expect(findDirectQuestionIdReads([questionActions])).toEqual([]);
+    if (signInPage) expect(findSignInParserOrderViolations([signInPage])).toEqual([]);
+    expect(findImpureFormParserFiles(parserFiles)).toEqual([]);
+
+    expect(findDirectQuestionIdReads([{
+      path: 'src/app/host/questions/actions.ts',
+      source: "const questionId = formData.get('id');",
+    }])).toEqual(['src/app/host/questions/actions.ts:direct-id-read']);
+    expect(findSignInParserOrderViolations([{
+      path: 'src/app/host/sign-in/page.tsx',
+      source: [
+        'async function signIn(formData: FormData) {',
+        '  await supabase.auth.signInWithPassword({});',
+        '  const parsed = parseSignInForm(formData);',
+        '}',
+      ].join('\n'),
+    }])).toEqual(['src/app/host/sign-in/page.tsx:parser-order']);
+
+    const impureParsers: SourceFile[] = [
+      {
+        path: 'src/lib/questions/parse-question-id.ts',
+        source: [
+          "import React from 'react';",
+          "import { redirect } from 'next/navigation';",
+          "import { createClient } from '@supabase/supabase-js';",
+          'const unsafe = [window, document, Date.now, Math.random];',
+        ].join('\n'),
+      },
+    ];
+    const impurityViolations = findImpureFormParserFiles(impureParsers);
+    expect(impurityViolations).toContain('src/lib/questions/parse-question-id.ts:import:react');
+    expect(impurityViolations).toContain('src/lib/questions/parse-question-id.ts:import:next/navigation');
+    expect(impurityViolations).toContain('src/lib/questions/parse-question-id.ts:import:@supabase/supabase-js');
+    expect(impurityViolations).toContain('src/lib/questions/parse-question-id.ts:text:window');
+    expect(impurityViolations).toContain('src/lib/questions/parse-question-id.ts:text:document');
+    expect(impurityViolations).toContain('src/lib/questions/parse-question-id.ts:text:Date.now');
+    expect(impurityViolations).toContain('src/lib/questions/parse-question-id.ts:text:Math.random');
   });
 
   it('keeps motion display data and dependencies isolated', () => {

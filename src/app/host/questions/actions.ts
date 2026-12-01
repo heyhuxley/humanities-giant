@@ -6,6 +6,7 @@ import { requireHost } from '../../../lib/auth/require-host';
 import { createClient } from '../../../lib/supabase/server';
 import { mapQuestionDbError } from '../../../lib/questions/db-errors';
 import { formDataToQuestionInput } from '../../../lib/questions/form-data';
+import { parseQuestionId } from '../../../lib/questions/parse-question-id';
 import { validateQuestionInput } from '../../../lib/questions/validate';
 
 export type QuestionFormValues = {
@@ -53,14 +54,14 @@ export async function createQuestionAction(_previous: QuestionActionState, formD
 
 export async function updateQuestionAction(_previous: QuestionActionState, formData: FormData): Promise<QuestionActionState> {
   await requireHost();
+  const parsedId = parseQuestionId(formData);
   const values = submittedValues(formData);
-  const questionId = formData.get('id');
+  if (!parsedId.ok) return { errors: { form: 'Something went wrong. Try again.' }, values };
   const validation = validateQuestionInput(formDataToQuestionInput(formData));
   if (!validation.ok) return { errors: validation.errors, values };
-  if (typeof questionId !== 'string' || questionId.length === 0) return { errors: { form: 'Something went wrong. Try again.' }, values };
   const supabase = await createClient();
   const { error } = await supabase.rpc('update_question', {
-    p_id: questionId,
+    p_id: parsedId.id,
     p_subject: validation.value.subject,
     p_difficulty: validation.value.difficulty,
     p_text: validation.value.text,
@@ -74,10 +75,10 @@ export async function updateQuestionAction(_previous: QuestionActionState, formD
 
 export async function deleteQuestionAction(formData: FormData): Promise<void> {
   await requireHost();
-  const questionId = formData.get('id');
-  if (typeof questionId !== 'string' || questionId.length === 0) redirect('/host/questions?notice=failed');
+  const parsedId = parseQuestionId(formData);
+  if (!parsedId.ok) redirect('/host/questions?notice=failed');
   const supabase = await createClient();
-  const { data, error } = await supabase.from('questions').delete().eq('id', questionId).select('id');
+  const { data, error } = await supabase.from('questions').delete().eq('id', parsedId.id).select('id');
   if (error) {
     const message = mapQuestionDbError(error);
     redirect(`/host/questions?notice=${message.includes("used in a session") ? 'used' : 'failed'}`);
@@ -86,4 +87,3 @@ export async function deleteQuestionAction(formData: FormData): Promise<void> {
   revalidatePath('/host/questions');
   redirect('/host/questions?notice=deleted');
 }
-

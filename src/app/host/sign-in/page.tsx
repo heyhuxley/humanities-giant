@@ -5,14 +5,18 @@ import {Card} from '@/components/stage/card';
 import {Field} from '@/components/stage/field';
 import {InlineAlert} from '@/components/stage/inline-alert';
 import {PageHeader} from '@/components/stage/page-header';
+import {parseSignInForm} from '../../../lib/auth/parse-sign-in-form';
 
 async function signIn(formData: FormData) {
 	'use server';
 	
-	const email = String(formData.get('email') ?? '');
-	const password = String(formData.get('password') ?? '');
+	const parsed = parseSignInForm(formData);
+	if (!parsed.ok) redirect('/host/sign-in?error=invalid');
 	const supabase = await createClient();
-	const {error} = await supabase.auth.signInWithPassword({email, password});
+	const {error} = await supabase.auth.signInWithPassword({
+		email: parsed.email,
+		password: parsed.password,
+	});
 	if (error) redirect('/host/sign-in?error=invalid');
 	redirect('/host');
 }

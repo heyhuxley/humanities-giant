@@ -74,6 +74,74 @@ export function findUnexpectedIdentifierFiles(
   return findIdentifierFiles(files, identifier).filter((filePath) => !allowed.has(filePath));
 }
 
+export function findDirectQuestionIdReads(
+  files: { path: string; source: string }[],
+): string[] {
+  const actionPath = 'src/app/host/questions/actions.ts';
+  const directRead = /\bformData\s*\.\s*get\s*\(\s*(['"`])id\1\s*\)/g;
+  return files
+    .filter((file) => normalizedPath(file.path) === actionPath)
+    .flatMap((file) => {
+      directRead.lastIndex = 0;
+      return [...file.source.matchAll(directRead)].map(() => `${actionPath}:direct-id-read`);
+    })
+    .sort();
+}
+
+export function findSignInParserOrderViolations(
+  files: { path: string; source: string }[],
+): string[] {
+  const pagePath = 'src/app/host/sign-in/page.tsx';
+  return files
+    .filter((file) => normalizedPath(file.path) === pagePath)
+    .filter((file) => {
+      const actionStart = file.source.search(/\basync\s+function\s+signIn\s*\(/);
+      if (actionStart < 0) return true;
+      const actionSource = file.source.slice(actionStart);
+      const parserCall = actionSource.search(/\bparseSignInForm\s*\(\s*formData\s*\)/);
+      const authCall = actionSource.search(/\.\s*auth\s*\.\s*signInWithPassword\s*\(/);
+      return parserCall < 0 || authCall < 0 || parserCall >= authCall;
+    })
+    .map(() => `${pagePath}:parser-order`)
+    .sort();
+}
+
+export function findImpureFormParserFiles(
+  files: { path: string; source: string }[],
+): string[] {
+  const parserPaths = new Set([
+    'src/lib/questions/parse-question-id.ts',
+    'src/lib/auth/parse-sign-in-form.ts',
+  ]);
+  const forbiddenImports = [
+    /^(?:react|react-dom|next)(?:\/|$)/i,
+    /supabase/i,
+  ];
+  const forbiddenText = [
+    ['React', /\bReact\b/],
+    ['next', /\bnext\b/i],
+    ['supabase', /\bsupabase\b/i],
+    ['window', /\bwindow\b/],
+    ['document', /\bdocument\b/],
+    ['Date.now', /\bDate\s*\.\s*now\b/],
+    ['Math.random', /\bMath\s*\.\s*random\b/],
+  ] as const;
+
+  return files
+    .filter((file) => parserPaths.has(normalizedPath(file.path)))
+    .flatMap((file) => {
+      const filePath = normalizedPath(file.path);
+      const violations = extractImports(file.source)
+        .filter((specifier) => forbiddenImports.some((pattern) => pattern.test(specifier)))
+        .map((specifier) => `${filePath}:import:${specifier}`);
+      for (const [label, pattern] of forbiddenText) {
+        if (pattern.test(file.source)) violations.push(`${filePath}:text:${label}`);
+      }
+      return violations;
+    })
+    .sort();
+}
+
 export function findForbiddenPlayerLifelineFields(
   files: { path: string; source: string }[],
 ): string[] {
