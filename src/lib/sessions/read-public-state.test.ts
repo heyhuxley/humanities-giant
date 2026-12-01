@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readCurrentQuestion, readPublicState } from './read-public-state';
 
+const UUID = '00000000-0000-0000-0000-000000000001';
+
 const UNUSED_LIFELINES = {
   fiftyFifty: { used: false, usedAtPosition: null, removed: null },
   phone: { used: false, usedAtPosition: null, hint: null },
@@ -54,7 +56,7 @@ describe('readPublicState', () => {
       finishReason: null,
       position: 3,
       questionEndsAt: 20_000,
-      contestantId: 'contestant-id',
+      contestantId: UUID,
       lockedAnswer: null,
       correctIndex: 2,
       lastResult: 'correct',
@@ -62,7 +64,7 @@ describe('readPublicState', () => {
       ignored: 'extra',
     });
     const question = readCurrentQuestion({
-      id: 'question-id',
+      id: UUID,
       text: 'Question',
       options: ['A', 'B', 'C', 'D'],
       correctIndex: 2,
@@ -75,7 +77,7 @@ describe('readPublicState', () => {
       position: 3,
       amountAtStake: 15_000,
       questionEndsAt: 20_000,
-      contestantId: 'contestant-id',
+      contestantId: UUID,
       lockedAnswer: null,
       correctIndex: null,
       lastResult: null,
@@ -83,7 +85,7 @@ describe('readPublicState', () => {
     });
     expect(result).not.toHaveProperty('selectedAnswer');
     expect(question).toEqual({
-      id: 'question-id',
+      id: UUID,
       text: 'Question',
       options: ['A', 'B', 'C', 'D'],
     });
@@ -368,7 +370,7 @@ describe('readPublicState', () => {
       finishReason: null,
       position: 5,
       questionEndsAt: 30_000,
-      contestantId: 'contestant-id',
+      contestantId: UUID,
       lockedAnswer: 2,
     })).toMatchObject({
       position: 5,
@@ -449,7 +451,7 @@ describe('readPublicState', () => {
       finishReason: null,
       position: 0,
       questionEndsAt: 30_000,
-      contestantId: 'contestant-id',
+      contestantId: UUID,
       lockedAnswer: 4,
     })).toMatchObject({
       position: null,
@@ -490,6 +492,16 @@ describe('readPublicState', () => {
     });
   });
 
+  it('returns null for a non-UUID contestant id', () => {
+    expect(readPublicState({
+      status: 'question_active',
+      winnings: null,
+      finishReason: null,
+      position: 1,
+      contestantId: 'not-a-uuid',
+    })).toMatchObject({ contestantId: null });
+  });
+
   it.each([16, '5', 0, null, undefined])(
     'returns null position and amount for malformed position %s',
     (position) => {
@@ -526,7 +538,7 @@ describe('readPublicState', () => {
 describe('readCurrentQuestion', () => {
   it('reads an active question and ignores extra properties', () => {
     const result = readCurrentQuestion({
-      id: 'question-id',
+      id: UUID,
       text: 'Question text',
       options: ['A', 'B', 'C', 'D'],
       correctIndex: 2,
@@ -535,7 +547,7 @@ describe('readCurrentQuestion', () => {
     });
 
     expect(result).toEqual({
-      id: 'question-id',
+      id: UUID,
       text: 'Question text',
       options: ['A', 'B', 'C', 'D'],
     });
@@ -550,10 +562,54 @@ describe('readCurrentQuestion', () => {
 
   it.each([
     ['missing id', { text: 'Question', options: ['A', 'B', 'C', 'D'] }],
-    ['empty text', { id: 'question-id', text: '', options: ['A', 'B', 'C', 'D'] }],
-    ['three options', { id: 'question-id', text: 'Question', options: ['A', 'B', 'C'] }],
-    ['non string option', { id: 'question-id', text: 'Question', options: ['A', 'B', 3, 'D'] }],
+    ['invalid id', { id: 'question-id', text: 'Question', options: ['A', 'B', 'C', 'D'] }],
+    ['empty text', { id: UUID, text: '', options: ['A', 'B', 'C', 'D'] }],
+    ['three options', { id: UUID, text: 'Question', options: ['A', 'B', 'C'] }],
+    ['non string option', { id: UUID, text: 'Question', options: ['A', 'B', 3, 'D'] }],
   ])('returns null for a malformed question with %s', (_label, value) => {
     expect(readCurrentQuestion(value)).toBeNull();
+  });
+
+  it('accepts text and options at their length limits', () => {
+    expect(readCurrentQuestion({
+      id: UUID,
+      text: 'q'.repeat(500),
+      options: ['a'.repeat(200), 'b'.repeat(200), 'c'.repeat(200), 'd'.repeat(200)],
+    })).toEqual({
+      id: UUID,
+      text: 'q'.repeat(500),
+      options: ['a'.repeat(200), 'b'.repeat(200), 'c'.repeat(200), 'd'.repeat(200)],
+    });
+  });
+
+  it.each([
+    ['text empty', { text: '', options: ['A', 'B', 'C', 'D'] }],
+    ['text over limit', { text: 'q'.repeat(501), options: ['A', 'B', 'C', 'D'] }],
+  ])('rejects %s', (_label, question) => {
+    expect(readCurrentQuestion({ id: UUID, ...question })).toBeNull();
+  });
+
+  it.each([0, 1, 2, 3])('rejects an empty option at index %i', (index) => {
+    const options = ['A', 'B', 'C', 'D'];
+    options[index] = '';
+    expect(readCurrentQuestion({ id: UUID, text: 'Question', options })).toBeNull();
+  });
+
+  it.each([0, 1, 2, 3])('rejects an option over 200 characters at index %i', (index) => {
+    const options = ['A', 'B', 'C', 'D'];
+    options[index] = 'x'.repeat(201);
+    expect(readCurrentQuestion({ id: UUID, text: 'Question', options })).toBeNull();
+  });
+
+  it('accepts the minimum text and option lengths', () => {
+    expect(readCurrentQuestion({
+      id: UUID,
+      text: 'q',
+      options: ['a', 'b', 'c', 'd'],
+    })).toEqual({
+      id: UUID,
+      text: 'q',
+      options: ['a', 'b', 'c', 'd'],
+    });
   });
 });

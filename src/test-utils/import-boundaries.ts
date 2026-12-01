@@ -74,6 +74,74 @@ export function findUnexpectedIdentifierFiles(
   return findIdentifierFiles(files, identifier).filter((filePath) => !allowed.has(filePath));
 }
 
+export function findDirectQuestionIdReads(
+  files: { path: string; source: string }[],
+): string[] {
+  const actionPath = 'src/app/host/questions/actions.ts';
+  const directRead = /\bformData\s*\.\s*get\s*\(\s*(['"`])id\1\s*\)/g;
+  return files
+    .filter((file) => normalizedPath(file.path) === actionPath)
+    .flatMap((file) => {
+      directRead.lastIndex = 0;
+      return [...file.source.matchAll(directRead)].map(() => `${actionPath}:direct-id-read`);
+    })
+    .sort();
+}
+
+export function findSignInParserOrderViolations(
+  files: { path: string; source: string }[],
+): string[] {
+  const pagePath = 'src/app/host/sign-in/page.tsx';
+  return files
+    .filter((file) => normalizedPath(file.path) === pagePath)
+    .filter((file) => {
+      const actionStart = file.source.search(/\basync\s+function\s+signIn\s*\(/);
+      if (actionStart < 0) return true;
+      const actionSource = file.source.slice(actionStart);
+      const parserCall = actionSource.search(/\bparseSignInForm\s*\(\s*formData\s*\)/);
+      const authCall = actionSource.search(/\.\s*auth\s*\.\s*signInWithPassword\s*\(/);
+      return parserCall < 0 || authCall < 0 || parserCall >= authCall;
+    })
+    .map(() => `${pagePath}:parser-order`)
+    .sort();
+}
+
+export function findImpureFormParserFiles(
+  files: { path: string; source: string }[],
+): string[] {
+  const parserPaths = new Set([
+    'src/lib/questions/parse-question-id.ts',
+    'src/lib/auth/parse-sign-in-form.ts',
+  ]);
+  const forbiddenImports = [
+    /^(?:react|react-dom|next)(?:\/|$)/i,
+    /supabase/i,
+  ];
+  const forbiddenText = [
+    ['React', /\bReact\b/],
+    ['next', /\bnext\b/i],
+    ['supabase', /\bsupabase\b/i],
+    ['window', /\bwindow\b/],
+    ['document', /\bdocument\b/],
+    ['Date.now', /\bDate\s*\.\s*now\b/],
+    ['Math.random', /\bMath\s*\.\s*random\b/],
+  ] as const;
+
+  return files
+    .filter((file) => parserPaths.has(normalizedPath(file.path)))
+    .flatMap((file) => {
+      const filePath = normalizedPath(file.path);
+      const violations = extractImports(file.source)
+        .filter((specifier) => forbiddenImports.some((pattern) => pattern.test(specifier)))
+        .map((specifier) => `${filePath}:import:${specifier}`);
+      for (const [label, pattern] of forbiddenText) {
+        if (pattern.test(file.source)) violations.push(`${filePath}:text:${label}`);
+      }
+      return violations;
+    })
+    .sort();
+}
+
 export function findForbiddenPlayerLifelineFields(
   files: { path: string; source: string }[],
 ): string[] {
@@ -354,7 +422,6 @@ export function findMotionIdentifierViolations(
   return files
     .filter((file) =>
       isUnder(normalizedPath(file.path), 'src/components/motion') &&
-      !isTestFile(file.path) &&
       /\.(?:ts|tsx)$/i.test(file.path),
     )
     .flatMap((file) => {
@@ -400,6 +467,76 @@ export function findMotionImportViolations(
     .sort();
 }
 
+export function findMotionLibImportViolations(
+  files: { path: string; source: string }[],
+): string[] {
+  return files
+    .filter((file) => isUnder(normalizedPath(file.path), 'src/components/motion'))
+    .flatMap((file) => extractImports(file.source)
+      .filter((specifier) => isUnder(resolveSpecifier(specifier, file.path), 'src/lib'))
+      .filter((specifier) => {
+        if (resolveSpecifier(specifier, file.path) !== 'src/lib/sessions/ladder-view') {
+          return true;
+        }
+        const escaped = escapeRegExp(specifier);
+        const allowedImport = new RegExp(
+          `\\bimport\\s*\\{\\s*formatNaira\\s*\\}\\s*from\\s*(['"])${escaped}\\1`,
+        );
+        return !allowedImport.test(file.source);
+      })
+      .map((specifier) => `${normalizedPath(file.path)}:import:${specifier}`),
+    )
+    .sort();
+}
+
+export function findMotionMarkupMutationViolations(
+  files: { path: string; source: string }[],
+): string[] {
+  return files
+    .filter((file) => isUnder(normalizedPath(file.path), 'src/components/motion'))
+    .flatMap((file) => {
+      const filePath = normalizedPath(file.path);
+      const violations: string[] = [];
+      if (/\b(?:innerHTML|insertAdjacentHTML)\b/.test(file.source)) {
+        violations.push(`${filePath}:html-mutation`);
+      }
+      if (
+        filePath !== 'src/components/motion/run-motion.ts' &&
+        /\.textContent\s*=/.test(file.source)
+      ) {
+        violations.push(`${filePath}:text-content-assignment`);
+      }
+      return violations;
+    })
+    .sort();
+}
+
+export function findMotionForbiddenObjectKeyViolations(
+  files: { path: string; source: string }[],
+): string[] {
+  const forbiddenKey = /\b(?:width|height|top|left|right|bottom|margin|padding|filter|color|backgroundColor)\s*:/;
+  return files
+    .filter((file) => normalizedPath(file.path) === 'src/components/motion/run-motion.ts')
+    .filter((file) => forbiddenKey.test(file.source))
+    .map((file) => `${normalizedPath(file.path)}:forbidden-object-key`)
+    .sort();
+}
+
+export function findCountUpOverlayChildren(
+  files: { path: string; source: string }[],
+): string[] {
+  const overlayElement = /<([A-Za-z][\w.]*)\b(?=[^>]*\bdata-countup-overlay\b)[^>]*>([\s\S]*?)<\/\1\s*>/g;
+  return files.flatMap((file) => {
+    const violations: string[] = [];
+    for (const match of file.source.matchAll(overlayElement)) {
+      if ((match[2] ?? '').trim() !== '') {
+        violations.push(`${normalizedPath(file.path)}:countup-overlay-has-children`);
+      }
+    }
+    return violations;
+  }).sort();
+}
+
 function specifierBaseName(specifier: string): string {
   return specifier
     .split('/')
@@ -425,7 +562,8 @@ export function findPureMotionBoundaryViolations(
       (
         normalizedPath(file.path) === 'src/components/motion/motion-plan.ts' ||
         normalizedPath(file.path) === 'src/components/motion/motion-timings.ts' ||
-        normalizedPath(file.path) === 'src/components/motion/motion-steps.ts'
+        normalizedPath(file.path) === 'src/components/motion/motion-steps.ts' ||
+        normalizedPath(file.path) === 'src/components/motion/count-up.ts'
       ),
     )
     .flatMap((file) => {
@@ -448,6 +586,416 @@ export function findPureMotionBoundaryViolations(
       return violations;
     })
     .sort();
+}
+
+export function findSoundBoundaryViolations(
+  files: { path: string; source: string }[],
+): string[] {
+  const violations: string[] = [];
+  const soundDirectory = 'src/components/sound';
+  const enginePath = `${soundDirectory}/sound-engine.ts`;
+  const mathPath = `${soundDirectory}/engine-math.ts`;
+  const cueMapPath = `${soundDirectory}/cue-map.ts`;
+  const controllerPath = `${soundDirectory}/sound-controller.tsx`;
+  const pureMathTokens = [
+    'React',
+    'window',
+    'document',
+    'AudioContext',
+    'Date.now',
+    'Math.random',
+    'setTimeout',
+    'setInterval',
+  ];
+  const bedDefinitions = /^\s*export\s+const\s+(?:BED_CUES|BED_PHASE|BED_FADE_IN_MS|BED_FADE_OUT_MS|BED_GAIN|BED_DUCK_GAIN|BED_DUCK_RESTORE_MS|BED_SAFETY_MAX_MS|BED_FALLBACKS)\b/m;
+
+  for (const file of files) {
+    const filePath = normalizedPath(file.path);
+    if (isUnder(filePath, soundDirectory)) {
+      if (/\b(?:setTimeout|setInterval)\b/.test(file.source)) {
+        violations.push(`${filePath}:timer`);
+      }
+      if (!isTestFile(filePath)) {
+        for (const forbidden of [
+          ['correct', 'Index'].join(''),
+          ['correct', '_index'].join(''),
+          'hintIsCorrect',
+          'votes',
+          'participant_id',
+          ['session', '_private'].join(''),
+          ['question', '_answers'].join(''),
+        ]) {
+          if (new RegExp(`\\b${escapeRegExp(forbidden)}\\b`).test(file.source)) {
+            violations.push(`${filePath}:text:${forbidden}`);
+          }
+        }
+        for (const specifier of extractImports(file.source)) {
+          if (specifier === 'react' || specifier.startsWith('react/')) continue;
+          if (specifier.startsWith('.')) {
+            const resolved = resolveSpecifier(specifier, filePath);
+            if (isUnder(resolved, soundDirectory)) continue;
+          }
+          violations.push(`${filePath}:import:${specifier}`);
+        }
+      }
+      if (filePath === mathPath || filePath === cueMapPath) {
+        for (const specifier of extractImports(file.source)) {
+          if (specifier === 'react' || specifier.startsWith('react/')) {
+            violations.push(`${filePath}:import:${specifier}`);
+          }
+        }
+        for (const token of pureMathTokens) {
+          if (file.source.includes(token)) violations.push(`${filePath}:text:${token}`);
+        }
+      }
+    }
+
+    if (
+      !isTestFile(filePath) &&
+      !filePath.startsWith('src/test-utils/') &&
+      !isUnder(filePath, soundDirectory)
+    ) {
+      if (bedDefinitions.test(file.source)) {
+        violations.push(`${filePath}:bed-definition`);
+      }
+      if (
+        /\.\s*(?:startBed|stopBed)\s*\(/.test(file.source) ||
+        /\b(?:startBed|stopBed)\s*\(/.test(file.source)
+      ) {
+        violations.push(`${filePath}:bed-engine-call`);
+      }
+    }
+
+    if (filePath === controllerPath) {
+      const allowedDataPhaseUses = file.source
+        .replace("attributeFilter: ['data-phase']", '')
+        .replaceAll("getAttribute('data-phase')", '');
+      if (allowedDataPhaseUses.includes('data-phase')) {
+        violations.push(`${filePath}:data-phase-use`);
+      }
+    }
+
+    if (
+      !isTestFile(filePath) &&
+      !filePath.startsWith('src/test-utils/') &&
+      filePath !== enginePath &&
+      (
+        /\bAudioContext\b/.test(file.source) ||
+        /new\s+Audio\s*\(/.test(file.source) ||
+        /\bfetch\s*\(\s*(?:CUE_FILE\s*\(|['"`]\/audio\/)/.test(file.source)
+      )
+    ) {
+      violations.push(`${filePath}:audio-api`);
+    }
+  }
+
+  return violations.sort();
+}
+
+export function extractDataAttributeSelectors(source: string): string[] {
+  const selectors = new Set<string>();
+  const stringPattern = /(['"`])([^'"`\n]*\[[^\]'`\n]+\][^'"`\n]*)\1/g;
+  for (const match of source.matchAll(stringPattern)) {
+    const value = match[2] ?? '';
+    for (const selectorMatch of value.matchAll(/\[[^\]]*data-[^\]]*\]/g)) {
+      selectors.add(selectorMatch[0]);
+    }
+  }
+  return [...selectors].sort();
+}
+
+export type DataAttributeEmitter = {
+  filePath: string;
+  line: number;
+  kind: 'exact' | 'name-only' | 'dynamic';
+  literalLine?: number;
+};
+
+function stripCommentLikeText(source: string): string {
+  let result = '';
+  let index = 0;
+  let quote: '"' | "'" | '`' | null = null;
+
+  while (index < source.length) {
+    const char = source[index];
+    const next = source[index + 1];
+
+    if (quote !== null) {
+      result += char;
+      if (char === '\\' && index + 1 < source.length) {
+        result += source[index + 1];
+        index += 2;
+        continue;
+      }
+      if (char === quote) quote = null;
+      index += 1;
+      continue;
+    }
+
+    if (char === '"' || char === "'" || char === '`') {
+      quote = char;
+      result += char;
+      index += 1;
+      continue;
+    }
+    if (char === '/' && next === '/') {
+      result += '  ';
+      index += 2;
+      while (index < source.length && source[index] !== '\n') {
+        result += source[index] === '\r' ? '\r' : ' ';
+        index += 1;
+      }
+      continue;
+    }
+    if (char === '/' && next === '*') {
+      result += '  ';
+      index += 2;
+      while (index < source.length) {
+        if (source[index] === '*' && source[index + 1] === '/') {
+          result += '  ';
+          index += 2;
+          break;
+        }
+        result += source[index] === '\n' || source[index] === '\r'
+          ? source[index]
+          : ' ';
+        index += 1;
+      }
+      continue;
+    }
+    result += char;
+    index += 1;
+  }
+  return result;
+}
+
+function lineAt(source: string, index: number): number {
+  let line = 1;
+  for (let cursor = 0; cursor < index; cursor += 1) {
+    if (source[cursor] === '\n') line += 1;
+  }
+  return line;
+}
+
+function eligibleEmitterFile(filePath: string): boolean {
+  const path = normalizedPath(filePath);
+  if (!/\.(?:tsx?|jsx?)$/i.test(path)) return false;
+  if (!/\.(?:ts|tsx)$/i.test(path)) return false;
+  if (isTestFile(path)) return false;
+  if (path.startsWith('src/test-utils/')) return false;
+  if (
+    isUnder(path, 'src/components/motion') &&
+    path !== 'src/components/motion/stage-motion.tsx'
+  ) return false;
+  return isUnder(path, 'src/app') || isUnder(path, 'src/components');
+}
+
+function jsxOpeningTagRanges(source: string): { start: number; end: number; text: string }[] {
+  const ranges: { start: number; end: number; text: string }[] = [];
+  let index = 0;
+  while (index < source.length) {
+    if (source[index] !== '<') {
+      index += 1;
+      continue;
+    }
+    const tagName = source.slice(index + 1).match(/^[A-Za-z][\w.]*/);
+    if (tagName === null) {
+      index += 1;
+      continue;
+    }
+    let cursor = index + 1;
+    let braceDepth = 0;
+    let quote: '"' | "'" | null = null;
+    for (; cursor < source.length; cursor += 1) {
+      const char = source[cursor];
+      if (quote !== null) {
+        if (char === quote) quote = null;
+        continue;
+      }
+      if (char === '"' || char === "'") {
+        quote = char;
+        continue;
+      }
+      if (char === '{') braceDepth += 1;
+      if (char === '}') braceDepth = Math.max(0, braceDepth - 1);
+      if (char === '>' && braceDepth === 0) break;
+    }
+    if (cursor < source.length) {
+      ranges.push({
+        start: index,
+        end: cursor + 1,
+        text: source.slice(index + 1, cursor + 1),
+      });
+      index = cursor + 1;
+    } else {
+      break;
+    }
+  }
+  return ranges;
+}
+
+type ParsedAttribute = {
+  name: string;
+  kind: 'bare' | 'string' | 'braced-string' | 'expression';
+  value?: string;
+  start: number;
+};
+
+function parseAttributes(tagText: string, tagStart: number): ParsedAttribute[] {
+  const attributes: ParsedAttribute[] = [];
+  const attributePattern = /(?:^|\s)([A-Za-z_:][\w:-]*)\s*=/g;
+  for (const match of tagText.matchAll(attributePattern)) {
+    const name = match[1];
+    if (name === undefined) continue;
+    const equalsIndex = (match.index ?? 0) + match[0].lastIndexOf('=');
+    let cursor = equalsIndex + 1;
+    while (/\s/.test(tagText[cursor] ?? '')) cursor += 1;
+    const char = tagText[cursor];
+    if (char === '"' || char === "'") {
+      const quote = char;
+      const valueStart = cursor + 1;
+      const valueEnd = tagText.indexOf(quote, valueStart);
+      if (valueEnd >= 0) {
+        attributes.push({
+          name,
+          kind: 'string',
+          value: tagText.slice(valueStart, valueEnd),
+          start: tagStart + 1 + (match.index ?? 0),
+        });
+      }
+      continue;
+    }
+    if (char === '{') {
+      let braceDepth = 0;
+      let end = cursor;
+      let quote: '"' | "'" | null = null;
+      for (; end < tagText.length; end += 1) {
+        const inner = tagText[end];
+        if (quote !== null) {
+          if (inner === quote) quote = null;
+          continue;
+        }
+        if (inner === '"' || inner === "'") {
+          quote = inner;
+          continue;
+        }
+        if (inner === '{') braceDepth += 1;
+        if (inner === '}') {
+          braceDepth -= 1;
+          if (braceDepth === 0) break;
+        }
+      }
+      const inner = tagText.slice(cursor + 1, end).trim();
+      const stringMatch = inner.match(/^(['"])(.*?)\1$/);
+      attributes.push({
+        name,
+        kind: stringMatch === null ? 'expression' : 'braced-string',
+        value: stringMatch === null ? undefined : stringMatch[2],
+        start: tagStart + 1 + (match.index ?? 0),
+      });
+    }
+  }
+
+  const barePattern = /(?:^|\s)(data-[\w-]+)(?=\s*(?:\/|>|\s|$))/g;
+  for (const match of tagText.matchAll(barePattern)) {
+    const name = match[1];
+    if (name === undefined || attributes.some((attribute) => attribute.name === name)) continue;
+    attributes.push({
+      name,
+      kind: 'bare',
+      start: tagStart + 1 + (match.index ?? 0),
+    });
+  }
+  return attributes;
+}
+
+export function findDataAttributeEmitters(
+  selector: string,
+  sources: { path: string; source: string }[],
+): DataAttributeEmitter[] {
+  const attributes = [...selector.matchAll(/\[([a-zA-Z][\w-]*)(?:=["']([^"']+)["'])?\]/g)]
+    .map((match) => ({ name: match[1], value: match[2] }));
+  if (attributes.length === 0) return [];
+
+  const emitters: DataAttributeEmitter[] = [];
+  for (const file of sources) {
+    if (!eligibleEmitterFile(file.path)) continue;
+    const cleaned = stripCommentLikeText(file.source);
+    const tagRanges = jsxOpeningTagRanges(cleaned);
+    for (const attribute of attributes) {
+      let foundForAttribute = false;
+      for (const range of tagRanges) {
+        for (const parsed of parseAttributes(range.text, range.start)) {
+          if (parsed.name !== attribute.name) continue;
+          if (attribute.value === undefined) {
+            emitters.push({
+              filePath: normalizedPath(file.path),
+              line: lineAt(cleaned, parsed.start),
+              kind: 'name-only',
+            });
+            foundForAttribute = true;
+            continue;
+          }
+          if (
+            (parsed.kind === 'string' || parsed.kind === 'braced-string') &&
+            parsed.value === attribute.value
+          ) {
+            emitters.push({
+              filePath: normalizedPath(file.path),
+              line: lineAt(cleaned, parsed.start),
+              kind: 'exact',
+            });
+            foundForAttribute = true;
+            continue;
+          }
+          if (parsed.kind === 'expression') {
+            const literalPattern = new RegExp(
+              `(['"])${escapeRegExp(attribute.value)}\\1`,
+            );
+            const literalMatch = cleaned.match(literalPattern);
+            if (literalMatch !== null) {
+              emitters.push({
+                filePath: normalizedPath(file.path),
+                line: lineAt(cleaned, parsed.start),
+                kind: 'dynamic',
+                literalLine: lineAt(cleaned, literalMatch.index ?? 0),
+              });
+              foundForAttribute = true;
+            }
+          }
+        }
+      }
+      if (foundForAttribute) continue;
+    }
+  }
+
+  return emitters
+    .filter((emitter, index, list) =>
+      list.findIndex((item) =>
+        item.filePath === emitter.filePath &&
+        item.line === emitter.line &&
+        item.kind === emitter.kind,
+      ) === index,
+    )
+    .sort((a, b) =>
+      a.filePath.localeCompare(b.filePath) ||
+      a.line - b.line ||
+      a.kind.localeCompare(b.kind),
+    );
+}
+
+export function dataAttributeSelectorMatchesSources(
+  selector: string,
+  sources: { path: string; source: string }[],
+): boolean {
+  const attributes = [...selector.matchAll(/\[([a-zA-Z][\w-]*)(?:=["']([^"']+)["'])?\]/g)];
+  if (attributes.length === 0) return false;
+  return attributes.every((attribute) =>
+    findDataAttributeEmitters(
+      `[${attribute[1]}${attribute[2] === undefined ? '' : `="${attribute[2]}"`}]`,
+      sources,
+    ).length > 0,
+  );
 }
 
 export function findGsapImportViolations(
@@ -512,6 +1060,31 @@ export function findCssKeyframesOutsideMotionPreference(source: string): string[
       return !mediaRanges.some((range) => index > range.start && index < range.end);
     })
     .map((match) => `@keyframes ${match[1]} outside reduced motion preference`);
+}
+
+export function findMotionTransitionsOutsideMotionPreference(source: string): string[] {
+  const mediaRanges = [...source.matchAll(/@media\s*\(prefers-reduced-motion:\s*no-preference\)\s*\{/g)]
+    .map((match) => {
+      const start = match.index ?? 0;
+      const openBrace = start + match[0].lastIndexOf('{');
+      return { start, end: findClosingBrace(source, openBrace) };
+    });
+  const violations: string[] = [];
+  const rulePattern = /([^{}]+)\{([^{}]*)\}/g;
+
+  for (const match of source.matchAll(rulePattern)) {
+    const selector = (match[1] ?? '').trim();
+    const declarations = match[2] ?? '';
+    if (!/\btransition(?:-[\w]+)?\s*:/.test(declarations)) continue;
+    if (!/(?:\[data-slab\]|\[data-countup-overlay\]|\[data-bar\])/.test(selector)) continue;
+    if (selector.includes('[data-motion-running')) continue;
+
+    const index = match.index ?? 0;
+    if (!mediaRanges.some((range) => index > range.start && index < range.end)) {
+      violations.push(`motion transition outside reduced motion preference: ${selector}`);
+    }
+  }
+  return violations;
 }
 
 export function findRawCssColorLiteralViolations(source: string): string[] {

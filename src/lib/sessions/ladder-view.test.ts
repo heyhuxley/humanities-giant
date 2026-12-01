@@ -1,6 +1,44 @@
 import { describe, expect, it } from 'vitest';
 import { MONEY_LADDER, MILESTONE_QUESTIONS } from '../../game/constants';
-import { buildLadderRows, formatNaira } from './ladder-view';
+import {
+  amountAtPosition,
+  buildLadderRows,
+  formatNaira,
+  isMilestonePosition,
+} from './ladder-view';
+
+describe('isMilestonePosition', () => {
+  it.each([
+    [5, true],
+    [10, true],
+    [0, false],
+    [15, false],
+    [16, false],
+    [-1, false],
+    [1.5, false],
+    [Number.NaN, false],
+    [1, false],
+  ])('returns the milestone state for position %s', (position, expected) => {
+    expect(isMilestonePosition(position)).toBe(expected);
+  });
+});
+
+describe('amountAtPosition', () => {
+  it.each([
+    [0, 0],
+    [1, 5_000],
+    [5, 30_000],
+    [6, 40_000],
+    [10, 100_000],
+    [15, 500_000],
+    [16, 0],
+    [-1, 0],
+    [1.5, 0],
+    [Number.NaN, 0],
+  ])('returns the amount at position %s', (position, amount) => {
+    expect(amountAtPosition(position)).toBe(amount);
+  });
+});
 
 describe('buildLadderRows', () => {
   it('returns all fifteen rows from question 15 down to question 1', () => {

@@ -1,6 +1,6 @@
 import {notFound} from 'next/navigation';
 import {readCurrentQuestion, readPublicState} from '../../../lib/sessions/read-public-state';
-import {buildLadderRows, formatNaira} from '../../../lib/sessions/ladder-view';
+import {amountAtPosition, buildLadderRows, formatNaira, isMilestonePosition} from '../../../lib/sessions/ladder-view';
 import {createClient} from '../../../lib/supabase/server';
 import {optionAvailability} from '../../../lib/sessions/lifeline-view';
 import {optionStates} from '../../../lib/sessions/reveal-view';
@@ -8,6 +8,7 @@ import {LiveSessionRefresh} from '../../../components/live-session-refresh';
 import {Card} from '../../../components/stage/card';
 import {Spotlight} from '../../../components/stage/spotlight';
 import {StageMotion} from '../../../components/motion/stage-motion';
+import {SoundController} from '../../../components/sound/sound-controller';
 import type {MotionSnapshot, MotionStatus, SlabView} from '../../../components/motion/motion-plan';
 import {CountdownTimer} from '../../../components/countdown-timer';
 import {FinalResult} from '../../../components/final-result';
@@ -159,6 +160,7 @@ export default async function PlayPage({
 				sessionId={sessionId}
 				position={publicState.position}
 				amountAtStake={publicState.amountAtStake}
+				previousAmount={amountAtPosition((publicState.position ?? 0) - 1)}
 				question={currentQuestion}
 				lockedAnswer={publicState.lockedAnswer}
 				correctIndex={publicState.correctIndex}
@@ -177,6 +179,7 @@ export default async function PlayPage({
 				sessionId={sessionId}
 				position={publicState.position}
 				amountAtStake={publicState.amountAtStake}
+				previousAmount={amountAtPosition((publicState.position ?? 0) - 1)}
 				question={currentQuestion}
 				lockedAnswer={publicState.lockedAnswer}
 				correctIndex={publicState.correctIndex}
@@ -232,6 +235,7 @@ export default async function PlayPage({
 				publicState.lifelines.audience.notEnoughVotes,
 		},
 	};
+	const milestone = isMilestonePosition(publicState.position ?? 0);
 	const finalResult = publicState.status === 'finished' ? (
 		<FinalResult
 			winnings={publicState.winnings}
@@ -252,13 +256,17 @@ export default async function PlayPage({
 	) : null;
 	
 	return (
-		<StageMotion snapshot={motionSnapshot}>
+		<StageMotion
+			snapshot={motionSnapshot}
+			milestone={milestone}
+			finishReason={publicState.finishReason}
+		>
 			<main
 				id="main"
 				tabIndex={-1}
 				className={isAnsweringView
 					? 'film-grain mx-auto min-h-screen w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8'
-					: 'film-grain mx-auto min-h-screen w-full max-w-3xl space-y-8 px-4 py-8 sm:px-6 sm:py-12'}
+					: 'film-grain mx-auto min-h-screen w-full max-w-7xl space-y-8 px-4 py-8 sm:px-6 sm:py-12'}
 			>
 				<header className="flex flex-wrap items-end justify-between gap-3 border-b border-rule pb-4">
 					<h1 className={isAnsweringView
@@ -445,6 +453,7 @@ export default async function PlayPage({
 					</section>
 				)}
 			</main>
+			<SoundController />
 		</StageMotion>
 	);
 }

@@ -11,7 +11,24 @@ gsap.registerPlugin(useGSAP);
 type StageMotionProps = {
   snapshot: MotionSnapshot;
   children: ReactNode;
+  milestone?: boolean;
+  finishReason?: string | null;
 };
+
+export function stageMotionDispatch(
+  events: string[],
+  snapshot: MotionSnapshot,
+  milestone: boolean,
+  finishReason: string | null = null,
+): { events: string[]; position: number; milestone: boolean; finishReason: string | null } | null {
+  if (events.length === 0) return null;
+  return {
+    events: [...events],
+    position: snapshot.position,
+    milestone: Boolean(milestone),
+    finishReason: finishReason ?? null,
+  };
+}
 
 function stableSnapshotKey(snapshot: MotionSnapshot): string {
   return JSON.stringify([
@@ -24,7 +41,12 @@ function stableSnapshotKey(snapshot: MotionSnapshot): string {
   ]);
 }
 
-export function StageMotion({ snapshot, children }: StageMotionProps) {
+export function StageMotion({
+  snapshot,
+  children,
+  milestone = false,
+  finishReason,
+}: StageMotionProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const previousSnapshotRef = useRef<MotionSnapshot | null>(null);
   const motionCountRef = useRef(0);
@@ -65,6 +87,18 @@ export function StageMotion({ snapshot, children }: StageMotionProps) {
       motionCountRef.current += 1;
       rootElement.setAttribute('data-motion-count', String(motionCountRef.current));
       rootElement.setAttribute('data-last-motion', recorded.events.join(','));
+      const dispatchDetail = stageMotionDispatch(
+        recorded.events,
+        nextSnapshot,
+        milestone,
+        finishReason ?? null,
+      );
+      if (dispatchDetail !== null) {
+        rootElement.dispatchEvent(new CustomEvent('stage-motion', {
+          bubbles: true,
+          detail: dispatchDetail,
+        }));
+      }
       motionCleanupRef.current = runMotion(recorded.events, rootElement);
     }
 
@@ -84,13 +118,22 @@ export function StageMotion({ snapshot, children }: StageMotionProps) {
       lifelineFiftyFifty,
       lifelinePhone,
       lifelineAudience,
+      milestone,
+      finishReason,
     ],
     scope: rootRef,
     revertOnUpdate: true,
   });
 
   return (
-    <div ref={rootRef} data-stage-motion data-phase={snapshot.status}>
+    <div
+      ref={rootRef}
+      data-stage-motion
+      data-phase={snapshot.status}
+      data-position={snapshot.position}
+      data-milestone={milestone ? 'true' : 'false'}
+      data-finish-reason={finishReason ?? null}
+    >
       {children}
     </div>
   );

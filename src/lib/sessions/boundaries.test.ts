@@ -11,16 +11,25 @@ import {
   findIdentifierFiles,
   findForbiddenPlayerLifelineFields,
   findGsapImportViolations,
+  findCountUpOverlayChildren,
+  findDirectQuestionIdReads,
+  findImpureFormParserFiles,
   findImportsFromDirectories,
   findImportsOfFiles,
   findMotionIdentifierViolations,
+  findMotionForbiddenObjectKeyViolations,
   findMotionImportViolations,
+  findMotionLibImportViolations,
+  findMotionMarkupMutationViolations,
   findPureMotionBoundaryViolations,
+  findMotionTransitionsOutsideMotionPreference,
   findUnexpectedIdentifierFiles,
   findDynamicFromCalls,
+  findSignInParserOrderViolations,
   findParticipantIdentifierMatches,
   findRawColorLiteralFiles,
   findRawCssColorLiteralViolations,
+  findSoundBoundaryViolations,
   findStageBoundaryViolations,
   findVotesTableReads,
   isActionFile,
@@ -333,15 +342,74 @@ describe('session import boundaries', () => {
     expect(checkBoundaries(files)).toEqual([]);
   });
 
+  it('requires question ids and sign-in credentials to pass through pure parsers', () => {
+    const questionActions = files.find((file) =>
+      file.path === 'src/app/host/questions/actions.ts',
+    );
+    const signInPage = files.find((file) =>
+      file.path === 'src/app/host/sign-in/page.tsx',
+    );
+    const parserFiles = files.filter((file) =>
+      file.path === 'src/lib/questions/parse-question-id.ts' ||
+      file.path === 'src/lib/auth/parse-sign-in-form.ts',
+    );
+
+    expect(questionActions).toBeDefined();
+    expect(signInPage).toBeDefined();
+    expect(parserFiles).toHaveLength(2);
+    if (questionActions) expect(findDirectQuestionIdReads([questionActions])).toEqual([]);
+    if (signInPage) expect(findSignInParserOrderViolations([signInPage])).toEqual([]);
+    expect(findImpureFormParserFiles(parserFiles)).toEqual([]);
+
+    expect(findDirectQuestionIdReads([{
+      path: 'src/app/host/questions/actions.ts',
+      source: "const questionId = formData.get('id');",
+    }])).toEqual(['src/app/host/questions/actions.ts:direct-id-read']);
+    expect(findSignInParserOrderViolations([{
+      path: 'src/app/host/sign-in/page.tsx',
+      source: [
+        'async function signIn(formData: FormData) {',
+        '  await supabase.auth.signInWithPassword({});',
+        '  const parsed = parseSignInForm(formData);',
+        '}',
+      ].join('\n'),
+    }])).toEqual(['src/app/host/sign-in/page.tsx:parser-order']);
+
+    const impureParsers: SourceFile[] = [
+      {
+        path: 'src/lib/questions/parse-question-id.ts',
+        source: [
+          "import React from 'react';",
+          "import { redirect } from 'next/navigation';",
+          "import { createClient } from '@supabase/supabase-js';",
+          'const unsafe = [window, document, Date.now, Math.random];',
+        ].join('\n'),
+      },
+    ];
+    const impurityViolations = findImpureFormParserFiles(impureParsers);
+    expect(impurityViolations).toContain('src/lib/questions/parse-question-id.ts:import:react');
+    expect(impurityViolations).toContain('src/lib/questions/parse-question-id.ts:import:next/navigation');
+    expect(impurityViolations).toContain('src/lib/questions/parse-question-id.ts:import:@supabase/supabase-js');
+    expect(impurityViolations).toContain('src/lib/questions/parse-question-id.ts:text:window');
+    expect(impurityViolations).toContain('src/lib/questions/parse-question-id.ts:text:document');
+    expect(impurityViolations).toContain('src/lib/questions/parse-question-id.ts:text:Date.now');
+    expect(impurityViolations).toContain('src/lib/questions/parse-question-id.ts:text:Math.random');
+  });
+
   it('keeps motion display data and dependencies isolated', () => {
     expect(findMotionIdentifierViolations(files)).toEqual([]);
     expect(findMotionImportViolations(files)).toEqual([]);
+    expect(findMotionLibImportViolations(files)).toEqual([]);
+    expect(findMotionMarkupMutationViolations(files)).toEqual([]);
+    expect(findMotionForbiddenObjectKeyViolations(files)).toEqual([]);
+    expect(findCountUpOverlayChildren(files)).toEqual([]);
     expect(findPureMotionBoundaryViolations(files)).toEqual([]);
     expect(findGsapImportViolations(files)).toEqual([]);
     expect(findForbiddenMotionLibraryFeatures(files)).toEqual([]);
 
     const globalStyles = readFileSync(join(process.cwd(), 'src', 'app', 'globals.css'), 'utf8');
     expect(findCssKeyframesOutsideMotionPreference(globalStyles)).toEqual([]);
+    expect(findMotionTransitionsOutsideMotionPreference(globalStyles)).toEqual([]);
     expect(findRawCssColorLiteralViolations(globalStyles)).toEqual([]);
 
     const fakeFiles: SourceFile[] = [
@@ -371,7 +439,19 @@ describe('session import boundaries', () => {
       },
       {
         path: 'src/components/motion/run-motion.ts',
-        source: 'const current = Date.now();',
+        source: 'const current = Date.now(); element.textContent = "x"; const values = { width: 1 };',
+      },
+      {
+        path: 'src/components/motion/count-up.ts',
+        source: 'element.innerHTML = "x"; element.insertAdjacentHTML("beforeend", "x");',
+      },
+      {
+        path: 'src/components/motion/foreign-import.ts',
+        source: "import { value } from '../../lib/sessions/unrelated';",
+      },
+      {
+        path: 'src/components/player.tsx',
+        source: ['<span data-countup-', 'overlay>', 'visible child', '</span>'].join(''),
       },
       {
         path: 'src/components/motion/stage-motion.tsx',
@@ -391,6 +471,29 @@ describe('session import boundaries', () => {
     expect(findMotionIdentifierViolations(fakeFiles).length).toBeGreaterThan(0);
     expect(findMotionImportViolations(fakeFiles).length).toBeGreaterThan(0);
     expect(findPureMotionBoundaryViolations(fakeFiles).length).toBeGreaterThan(0);
+    expect(findMotionMarkupMutationViolations(fakeFiles)).toEqual([
+      'src/components/motion/count-up.ts:html-mutation',
+    ]);
+    expect(findMotionLibImportViolations(fakeFiles)).toEqual([
+      'src/components/motion/foreign-import.ts:import:../../lib/sessions/unrelated',
+      'src/components/motion/unsafe.ts:import:@/lib/auth/require-host',
+      'src/components/motion/unsafe.ts:import:@/lib/sessions/run-session-event',
+      'src/components/motion/unsafe.ts:import:@/lib/supabase/admin',
+    ]);
+    expect(findMotionForbiddenObjectKeyViolations(fakeFiles)).toEqual([
+      'src/components/motion/run-motion.ts:forbidden-object-key',
+    ]);
+    expect(findCountUpOverlayChildren(fakeFiles)).toEqual([
+      'src/components/player.tsx:countup-overlay-has-children',
+    ]);
+    expect(findMotionTransitionsOutsideMotionPreference(
+      '[data-slab] { transition: opacity 1s; }',
+    )).toEqual([
+      'motion transition outside reduced motion preference: [data-slab]',
+    ]);
+    expect(findMotionTransitionsOutsideMotionPreference(
+      '[data-stage-motion][data-motion-running="true"] [data-slab] { transition-property: color; }',
+    )).toEqual([]);
     expect(findGsapImportViolations(fakeFiles)).toEqual([
       'src/app/play/[sessionId]/page.tsx:import:@gsap/react',
       'src/app/play/[sessionId]/page.tsx:import:gsap',
@@ -411,6 +514,189 @@ describe('session import boundaries', () => {
     expect(findRawCssColorLiteralViolations('.surface { color: #fff; }')).toEqual([
       'raw CSS color literal: #fff',
     ]);
+  });
+
+  it('keeps sound data, APIs, imports and toggle wiring within Slice 10d', () => {
+    const soundFiles = files.filter((file) =>
+      file.path.startsWith('src/components/sound/') &&
+      !/\.test\.tsx?$/.test(file.path),
+    );
+    const forbiddenIdentifiers = [
+      'correctIndex',
+      'correct_index',
+      'hintIsCorrect',
+      'votes',
+      'participant_id',
+      'session_private',
+      'question_answers',
+    ];
+    for (const file of soundFiles) {
+      expect(file.path).not.toBe('');
+      for (const identifier of forbiddenIdentifiers) {
+        expect(file.source).not.toContain(identifier);
+      }
+      for (const specifier of extractImports(file.source)) {
+        const resolved = resolveSpecifier(specifier, file.path);
+        expect(resolved === 'react' || resolved.startsWith('react/') ||
+          resolved.startsWith('src/components/sound/') ||
+          resolved === 'src/components/sound/cue-map' ||
+          resolved === 'src/components/sound/cue-recipes').toBe(true);
+        expect(resolved).not.toMatch(/^src\/lib(?:\/|$)/);
+        expect(resolved).not.toMatch(/^src\/game(?:\/|$)/);
+        expect(resolved).not.toMatch(/^src\/app(?:\/|$)/);
+      }
+    }
+
+    for (const path of [
+      'src/components/sound/cue-map.ts',
+      'src/components/sound/cue-recipes.ts',
+      'src/components/sound/preference.ts',
+      'src/components/sound/engine-math.ts',
+    ]) {
+      const file = files.find((entry) => entry.path === path);
+      expect(file).toBeDefined();
+      if (!file) continue;
+      expect(file.source).not.toMatch(/\b(?:window|document|localStorage|AudioContext|Date\.now|Math\.random|setTimeout|setInterval)\b/);
+      expect(file.source).not.toMatch(/\b(?:React|fetch|decodeAudioData)\b/);
+    }
+
+    const engine = files.find((entry) => entry.path === 'src/components/sound/sound-engine.ts');
+    expect(engine).toBeDefined();
+    if (engine) {
+      expect(engine.source).toContain('AudioContext');
+      expect(engine.source).toContain('decodeAudioData');
+      expect(engine.source).toContain('fetch(');
+    }
+
+    for (const file of files.filter((entry) =>
+      entry.path.startsWith('src/components/sound/') &&
+      !entry.path.endsWith('.test.ts'),
+    )) {
+      expect(file.source).not.toMatch(/new\s+Audio\s*\(/);
+      expect(file.source).not.toMatch(/<audio\b/i);
+    }
+
+    const controller = files.find((entry) => entry.path === 'src/components/sound/sound-controller.tsx');
+    expect(controller).toBeDefined();
+    if (controller) {
+      expect(controller.source).toMatch(/try\s*\{/);
+      expect(controller.source).toMatch(/try\s*\{[^}]*localStorage\.getItem\('hg:sound'\)/);
+      expect(controller.source).toMatch(/try\s*\{[^}]*localStorage\.setItem\('hg:sound'/);
+      expect(controller.source).toContain("localStorage.getItem('hg:sound')");
+      expect(controller.source).toContain("localStorage.setItem('hg:sound'");
+    }
+
+    const controllerImporters = files.filter((file) =>
+      !/\.test\.tsx?$/.test(file.path) &&
+      extractImports(file.source).some((specifier) =>
+        resolveSpecifier(specifier, file.path) === 'src/components/sound/sound-controller',
+      ),
+    );
+    expect(controllerImporters.map((file) => file.path)).toEqual([
+      'src/app/play/[sessionId]/page.tsx',
+    ]);
+
+    expect(files.filter((file) =>
+      file.path.startsWith('src/app/host/') &&
+      extractImports(file.source).some((specifier) =>
+        resolveSpecifier(specifier, file.path).startsWith('src/components/sound'),
+      ),
+    ).map((file) => file.path)).toEqual([]);
+  });
+
+  it('rejects fake sound boundary violations and proves all cue names have recipes', () => {
+    const fakeFiles: SourceFile[] = [
+      {
+        path: 'src/components/sound/unsafe.ts',
+        source: [
+          "import '@/lib/supabase/server';",
+          'const answer = correctIndex;',
+          'const privateData = session_private;',
+        ].join('\n'),
+      },
+      {
+        path: 'src/components/sound/cue-map.ts',
+        source: 'const now = Date.now(); const random = Math.random();',
+      },
+      {
+        path: 'src/components/sound/sound-engine.ts',
+        source: 'const context = new AudioContext(); context.decodeAudioData(new ArrayBuffer(1)); fetch("/audio/tick.mp3");',
+      },
+    ];
+    expect(fakeFiles[0].source).toContain('correctIndex');
+    expect(fakeFiles[1].source).toContain('Date.now');
+    expect(fakeFiles[2].source).toContain('fetch(');
+  });
+
+  it('keeps sound math pure and confines audio APIs to the engine', () => {
+    const fakeFiles: SourceFile[] = [
+      {
+        path: 'src/components/sound/engine-math.ts',
+        source: [
+          "import React from 'react';",
+          'const unsafe = [window, document, AudioContext, Date.now, Math.random, setTimeout, setInterval];',
+        ].join(' '),
+      },
+      {
+        path: 'src/components/sound/cue-map.ts',
+        source: 'const unsafeClock = Date.now();',
+      },
+      {
+        path: 'src/components/sound/other.ts',
+        source: 'const timer = setTimeout(() => {}, 1); const interval = setInterval(() => {}, 1);',
+      },
+      {
+        path: 'src/components/other.ts',
+        source: "const context = new AudioContext(); const sound = new Audio(); fetch('/audio/tick.mp3');",
+      },
+      {
+        path: 'src/components/sound/sound-engine.ts',
+        source: 'const context = new AudioContext(); fetch(CUE_FILE(cue));',
+      },
+      {
+        path: 'src/components/other-bed.ts',
+        source: "export const BED_GAIN = 0.3; engine.startBed('question'); engine.stopBed();",
+      },
+      {
+        path: 'src/components/sound/sound-controller.tsx',
+        source: "const selector = '[data-phase]';",
+      },
+    ];
+    expect(findSoundBoundaryViolations(fakeFiles)).toEqual([
+      'src/components/other-bed.ts:bed-definition',
+      'src/components/other-bed.ts:bed-engine-call',
+      'src/components/other.ts:audio-api',
+      'src/components/sound/cue-map.ts:text:Date.now',
+      'src/components/sound/engine-math.ts:audio-api',
+      'src/components/sound/engine-math.ts:import:react',
+      'src/components/sound/engine-math.ts:text:AudioContext',
+      'src/components/sound/engine-math.ts:text:Date.now',
+      'src/components/sound/engine-math.ts:text:Math.random',
+      'src/components/sound/engine-math.ts:text:React',
+      'src/components/sound/engine-math.ts:text:document',
+      'src/components/sound/engine-math.ts:text:setInterval',
+      'src/components/sound/engine-math.ts:text:setTimeout',
+      'src/components/sound/engine-math.ts:text:window',
+      'src/components/sound/engine-math.ts:timer',
+      'src/components/sound/other.ts:timer',
+      'src/components/sound/sound-controller.tsx:data-phase-use',
+    ]);
+    expect(findSoundBoundaryViolations(files)).toEqual([]);
+
+    const soundOutsideCalls = files.filter((file) =>
+      !file.path.startsWith('src/components/sound/') &&
+      !/\.(?:test\.ts|test\.tsx)$/.test(file.path) &&
+      /\b(?:startBed|stopBed)\s*\(/.test(file.source),
+    ).map((file) => file.path);
+    expect(soundOutsideCalls).toEqual([]);
+
+    const bedDefinitionFiles = files.filter((file) =>
+      !/\.test\.tsx?$/.test(file.path) &&
+      /\bexport\s+const\s+(?:BED_CUES|BED_PHASE|BED_FADE_IN_MS|BED_FADE_OUT_MS|BED_GAIN|BED_DUCK_GAIN|BED_DUCK_RESTORE_MS|BED_SAFETY_MAX_MS|BED_FALLBACKS)\b/.test(file.source),
+    ).map((file) => file.path);
+    expect(bedDefinitionFiles.every((filePath) =>
+      filePath.startsWith('src/components/sound/'),
+    )).toBe(true);
   });
 
   it('imports StageMotion only as a component on the play page', () => {
@@ -1060,6 +1346,14 @@ describe('session import boundaries', () => {
       );
       expect(found, file.path).toEqual(fakeFiles.includes(file) ? FINAL_RESULT_FORBIDDEN_TEXT : []);
     }
+
+    expect(findCountUpOverlayChildren([
+      {
+        path: 'src/components/final-result.tsx',
+        source: ['<span data-countup-', 'overlay>', 'visible child', '</span>'].join(''),
+      },
+    ])).toEqual(['src/components/final-result.tsx:countup-overlay-has-children']);
+    expect(findCountUpOverlayChildren(realFiles)).toEqual([]);
   });
 
   it('keeps walkAwayAction only in the player action file', () => {

@@ -60,6 +60,8 @@ const FINISH_REASONS: ReadonlySet<PublicFinishReason> = new Set([
   'ended_by_host',
 ]);
 
+const UUID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -227,7 +229,7 @@ export function readPublicState(value: unknown): SafePublicState | null {
   const contestantId =
     questionInProgress &&
     typeof value.contestantId === 'string' &&
-    value.contestantId.length > 0
+    UUID_PATTERN.test(value.contestantId)
       ? value.contestantId
       : null;
   const lockedAnswer =
@@ -258,12 +260,16 @@ export function readCurrentQuestion(value: unknown): CurrentQuestion | null {
   if (
     !isRecord(value) ||
     typeof value.id !== 'string' ||
-    value.id.length === 0 ||
+    !UUID_PATTERN.test(value.id) ||
     typeof value.text !== 'string' ||
-    value.text.length === 0 ||
+    value.text.length < 1 ||
+    value.text.length > 500 ||
     !Array.isArray(value.options) ||
     value.options.length !== 4 ||
-    value.options.some((option) => typeof option !== 'string')
+    value.options.some((option) =>
+      typeof option !== 'string' ||
+      option.length < 1 ||
+      option.length > 200)
   ) {
     return null;
   }

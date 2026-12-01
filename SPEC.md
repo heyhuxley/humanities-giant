@@ -389,117 +389,195 @@ shown. It is cleared only in `waiting`.
 ## 17. Question lock
 
 - A question is locked while any session that contains it has status `question_active`, `locked` or `revealed`.
-- A locked question cannot be updated or deleted, and neither can its `question_answers` row. This is enforced by database triggers, for every role including the service role.
-- Questions in sessions that are `waiting` or `finished` may be edited. Deleting a question that appears in any session, finished or not, stays blocked by the foreign key.
-- The trigger raises error code `PJ006`. The app shows: "This question is in a live session and can't be changed until the session finishes."
-- A session in a live status stays live until its status becomes `finished`. Ending a session is done with the engine's `end_session` event.
+- A locked question cannot be updated or deleted, and neither can its `question_answers` row. This is enforced by
+  database triggers, for every role including the service role.
+- Questions in sessions that are `waiting` or `finished` may be edited. Deleting a question that appears in any session,
+  finished or not, stays blocked by the foreign key.
+- The trigger raises error code `PJ006`. The app shows: "This question is in a live session and can't be changed until
+  the session finishes."
+- A session in a live status stays live until its status becomes `finished`. Ending a session is done with the engine's
+  `end_session` event.
 
 ## 18. Answering, voting and the timer
 
 ### 18.1 Who may do what
+
 - Contestant: submit a final answer (select then lock in, run together), use lifelines.
 - Audience (participants with role audience): vote. The contestant and the host cannot vote.
 - Host: reveal, next, end session.
 - Anyone who can read the session (a participant or its host) may send the timer knock.
 
 ### 18.2 Contestant answers
-- The tentative choice lives only in the contestant's browser. The server receives one submit action that runs `select_answer` then `lock_in`.
-- Neither the engine state nor the public state carries a pick before it is locked, except for the instant between the two commits.
+
+- The tentative choice lives only in the contestant's browser. The server receives one submit action that runs
+  `select_answer` then `lock_in`.
+- Neither the engine state nor the public state carries a pick before it is locked, except for the instant between the
+  two commits.
 - The locked answer is visible to everyone before the reveal.
 
 ### 18.3 Timer
-- `timer_expired` is sent by the server on behalf of a "system" actor when any client or the host page knocks. The engine accepts it only when `now >= questionEndsAt`.
-- Clients start knocking when their server-adjusted countdown reaches zero, and the host page repeats the knock every 2 seconds while the status is `question_active` and the deadline has passed.
-- Each page render includes the server's current time so clients can correct for clock differences. The server deadline is the only authority.
+
+- `timer_expired` is sent by the server on behalf of a "system" actor when any client or the host page knocks. The
+  engine accepts it only when `now >= questionEndsAt`.
+- Clients start knocking when their server-adjusted countdown reaches zero, and the host page repeats the knock every 2
+  seconds while the status is `question_active` and the deadline has passed.
+- Each page render includes the server's current time so clients can correct for clock differences. The server deadline
+  is the only authority.
 
 ### 18.4 Votes
-- Stored in `votes` (session, position, participant, option). One row per participant per question; a later vote replaces the earlier one.
-- A vote is accepted only when the session is `question_active`, the deadline has not passed, the voter is an audience participant of that session, and the option is 0 to 3.
+
+- Stored in `votes` (session, position, participant, option). One row per participant per question; a later vote
+  replaces the earlier one.
+- A vote is accepted only when the session is `question_active`, the deadline has not passed, the voter is an audience
+  participant of that session, and the option is 0 to 3.
 - Votes are never readable by clients. They are counted by the server only for the "ask the audience" lifeline.
 
 ### 18.5 Reveal
-- The host sends a reveal request with no answer in it. The server runner reads the correct index for the current position only after confirming ownership and that the session is `locked`.
+
+- The host sends a reveal request with no answer in it. The server runner reads the correct index for the current
+  position only after confirming ownership and that the session is `locked`.
 - The answer is stored in the engine state and the public state only from the `revealed` or `finished` status.
 - Code that reads `question_answers` is limited to one server-only file plus the host question bank.\
 
 ### 18.6 Player actions
-- The caller's identity comes from the verified server-side claims, never from form fields. Form fields carry only the session id and, for answers and votes, an option 0 to 3.
-- Submit answer: the server finds the caller's participant row for that session and uses its id as the contestant actor. It runs `select_answer` then `lock_in`. If `lock_in` fails after `select_answer` succeeded, the failure is shown and the contestant may submit again.
+
+- The caller's identity comes from the verified server-side claims, never from form fields. Form fields carry only the
+  session id and, for answers and votes, an option 0 to 3.
+- Submit answer: the server finds the caller's participant row for that session and uses its id as the contestant actor.
+  It runs `select_answer` then `lock_in`. If `lock_in` fails after `select_answer` succeeded, the failure is shown and
+  the contestant may submit again.
 - Vote: the verified user id and the option go to the vote function. Only audience participants can vote.
-- Timer knock: allowed for any caller who can read the session through their own access rules (a participant or the host). The server sends `timer_expired` with the system actor. An early or repeated knock is a harmless no-op, not an error.
+- Timer knock: allowed for any caller who can read the session through their own access rules (a participant or the
+  host). The server sends `timer_expired` with the system actor. An early or repeated knock is a harmless no-op, not an
+  error.
 - Timer knocks and votes are not rate limited in v1 (see the v2 list).
 
 ### 18.7 Answering screens
-- The page decides the role from the caller's participant row: the participant whose id equals `contestantId` in the public state is the contestant, everyone else is audience.
-- The countdown uses the server's time sent with each page render. The client keeps an offset between the server's clock and its own and counts down to `questionEndsAt` using it. The server deadline stays the only authority.
-- When the countdown reaches zero while the question is still open, each client sends the timer knock after a random delay of 0 to 800 ms and repeats every 2 seconds until the page state changes. At most one knock is in flight per client.
-- The contestant's tentative choice is local to their browser and cleared when the question changes. A final answer needs a second confirming tap.
-- The audience's chosen option is also local. Votes cannot be read back from the server, so after a reload the highlight is gone but the vote counts. Voting again replaces it.
-- After the answer is locked, all screens show the locked option and "Waiting for the host to reveal". The correct answer is never shown before the reveal.
+
+- The page decides the role from the caller's participant row: the participant whose id equals `contestantId` in the
+  public state is the contestant, everyone else is audience.
+- The countdown uses the server's time sent with each page render. The client keeps an offset between the server's clock
+  and its own and counts down to `questionEndsAt` using it. The server deadline stays the only authority.
+- When the countdown reaches zero while the question is still open, each client sends the timer knock after a random
+  delay of 0 to 800 ms and repeats every 2 seconds until the page state changes. At most one knock is in flight per
+  client.
+- The contestant's tentative choice is local to their browser and cleared when the question changes. A final answer
+  needs a second confirming tap.
+- The audience's chosen option is also local. Votes cannot be read back from the server, so after a reload the highlight
+  is gone but the vote counts. Voting again replaces it.
+- After the answer is locked, all screens show the locked option and "Waiting for the host to reveal". The correct
+  answer is never shown before the reveal.
 
 ### 18.8 Reveal and next
-- The host reveals with a request that carries no answer. The server reads the correct index for the current position only after confirming the caller owns the session and the status is `locked`.
-- After a reveal, a correct answer below question 15 leaves the status `revealed`. A wrong answer, a timeout, or a correct answer at question 15 sets the status `finished` in the same step.
+
+- The host reveals with a request that carries no answer. The server reads the correct index for the current position
+  only after confirming the caller owns the session and the status is `locked`.
+- After a reveal, a correct answer below question 15 leaves the status `revealed`. A wrong answer, a timeout, or a
+  correct answer at question 15 sets the status `finished` in the same step.
 - The host advances with `next`, allowed only from `revealed`.
-- The host page shows the countdown and sends the timer knock while the status is `question_active`, so the game cannot stall when no player is connected.
-- The host page shows the status, the locked option once there is one, and only the buttons that make sense for the status: Reveal when `locked`, Next when `revealed`, End session until `finished`.
+- The host page shows the countdown and sends the timer knock while the status is `question_active`, so the game cannot
+  stall when no player is connected.
+- The host page shows the status, the locked option once there is one, and only the buttons that make sense for the
+  status: Reveal when `locked`, Next when `revealed`, End session until `finished`.
 - Rejections from stale clicks (wrong state, already finished) show friendly messages, never raw errors.
 
 ### 18.9 Reveal display
-- Player screens may read and show `correctIndex` and `lastResult` only when the status is `revealed` or `finished`, and only when they are present. For every other status the safe reader returns null for both.
-- After a reveal, every screen shows all four options with the correct one marked, and the contestant's locked option marked wrong when it differs. If there was no locked answer (timeout) it says time ran out.
+
+- Player screens may read and show `correctIndex` and `lastResult` only when the status is `revealed` or `finished`, and
+  only when they are present. For every other status the safe reader returns null for both.
+- After a reveal, every screen shows all four options with the correct one marked, and the contestant's locked option
+  marked wrong when it differs. If there was no locked answer (timeout) it says time ran out.
 - Meaning is never carried by colour alone: each marked option also shows an icon and a text label.
 - A finished game with no reveal (ended by the host) shows no correct answer.
-- The money ladder shows the 15 amounts from the engine's ladder constants, the two guaranteed milestones (questions 5 and 10), and the contestant's position. A question counts as passed once its reveal shows a correct answer.
-- When the game finishes, every screen shows the winnings in naira and the reason in words (won, wrong answer, time ran out, walked away, ended by the host).
+- The money ladder shows the 15 amounts from the engine's ladder constants, the two guaranteed milestones (questions 5
+  and 10), and the contestant's position. A question counts as passed once its reveal shows a correct answer.
+- When the game finishes, every screen shows the winnings in naira and the reason in words (won, wrong answer, time ran
+  out, walked away, ended by the host).
 
 ## 19. Lifelines
 
 ### 19.1 Rules
-- Only the contestant can use a lifeline, only in `question_active` and before the deadline. Each lifeline can be used once per session. Several different lifelines may be used on the same question.
-- The browser sends only which lifeline. The server builds the payload. Results are public to every screen and apply only to the question they were used on (`usedAtPosition`).
+
+- Only the contestant can use a lifeline, only in `question_active` and before the deadline. Each lifeline can be used
+  once per session. Several different lifelines may be used on the same question.
+- The browser sends only which lifeline. The server builds the payload. Results are public to every screen and apply
+  only to the question they were used on (`usedAtPosition`).
 
 ### 19.2 Reading the answer
-- The correct index is read only for 50:50 and phone a friend, and only after a dry run with a placeholder payload shows that the engine would accept the event. The real run uses the same `now` as the dry run.
+
+- The correct index is read only for 50:50 and phone a friend, and only after a dry run with a placeholder payload shows
+  that the engine would accept the event. The real run uses the same `now` as the dry run.
 - Requests the engine would reject never cause an answer read.
 
 ### 19.3 Payloads
-- 50:50: one wrong option is chosen uniformly at random to stay; the other two wrong options are removed. The removed pair is stored in ascending order and never contains the correct option.
-- Phone a friend: with probability 60% the hint is the correct option, otherwise a wrong option chosen uniformly at random from the options not removed by a 50:50 used on the same question. `hintIsCorrect` is stored only in the private state.
-- Ask the audience: the server counts the current question's votes per option, sets the count of any option removed by a 50:50 on the same question to zero, and passes the four counts to the engine. Fewer than 3 counted votes shows "not enough votes" and the lifeline is still spent.
+
+- 50:50: one wrong option is chosen uniformly at random to stay; the other two wrong options are removed. The removed
+  pair is stored in ascending order and never contains the correct option.
+- Phone a friend: with probability 60% the hint is the correct option, otherwise a wrong option chosen uniformly at
+  random from the options not removed by a 50:50 used on the same question. `hintIsCorrect` is stored only in the
+  private state.
+- Ask the audience: the server counts the current question's votes per option, sets the count of any option removed by a
+  50:50 on the same question to zero, and passes the four counts to the engine. Fewer than 3 counted votes shows "not
+  enough votes" and the lifeline is still spent.
 - Individual votes are never sent to any client, only the percentages.
 
 ### 19.4 Randomness
-- Random choices use the server's cryptographic random source, injected so tests can control it. The engine uses no randomness.
+
+- Random choices use the server's cryptographic random source, injected so tests can control it. The engine uses no
+  randomness.
 
 ### 19.5 Runner rules
+
 - The runner takes the current time once per attempt and uses it for both the dry run and the real run.
 - If the dry run passes but the real run is rejected, the result is an internal error, not a game error.
-- Votes are counted from the votes table at the moment of use. A vote arriving at the same instant may or may not be counted. Only the option column is read, never who voted.
+- Votes are counted from the votes table at the moment of use. A vote arriving at the same instant may or may not be
+  counted. Only the option column is read, never who voted.
 - The runner receives its random source as a dependency. Randomness never enters the engine.
 
 ### 19.6 Lifeline action
-- The browser sends only the session id and which lifeline (`fifty_fifty`, `phone` or `audience`). The server finds the caller's participant id from the verified login and runs the payload-free lifeline request as the contestant actor.
-- Callers with no participant row in the session get "not found". Audience members get the engine's "not allowed". Stale or repeated requests are rejected by the engine's dry run.
-- The contestant's buttons are disabled when the lifeline is used, when the question is not open, and while a request is pending. Using one needs a second confirming tap.
-- The player screens read only the used flags and the position each was used at. Results appear in the next slice. `hintIsCorrect` is never read by any player-facing code.
+
+- The browser sends only the session id and which lifeline (`fifty_fifty`, `phone` or `audience`). The server finds the
+  caller's participant id from the verified login and runs the payload-free lifeline request as the contestant actor.
+- Callers with no participant row in the session get "not found". Audience members get the engine's "not allowed". Stale
+  or repeated requests are rejected by the engine's dry run.
+- The contestant's buttons are disabled when the lifeline is used, when the question is not open, and while a request is
+  pending. Using one needs a second confirming tap.
+- The player screens read only the used flags and the position each was used at. Results appear in the next slice.
+  `hintIsCorrect` is never read by any player-facing code.
 
 ### 19.7 Lifeline results display
-- Every screen shows a lifeline's result only while the current position equals the position where it was used. On later questions the lifeline stays marked used and the result is hidden.
-- 50:50: the two removed options are greyed out with the text "Removed" and cannot be selected on the contestant's screen or voted for on the audience screen. The server does not reject a pick of a removed option (it is always wrong). This is accepted for v1.
-- Phone a friend: shows "Your friend thinks the answer is <letter>". It never says whether the friend is right. `hintIsCorrect` is never read by any player-facing code.
-- Ask the audience: shows a bar and a whole-number percentage for each option. Meaning is also in text, never in colour alone. When fewer than 3 votes were counted it shows "Not enough audience votes". Only the percentages are shown, never individual votes.
-- The safe reader returns a lifeline's result only when it was used at the current position, and never returns `hintIsCorrect`.
+
+- Every screen shows a lifeline's result only while the current position equals the position where it was used. On later
+  questions the lifeline stays marked used and the result is hidden.
+- 50:50: the two removed options are greyed out with the text "Removed" and cannot be selected on the contestant's
+  screen or voted for on the audience screen. The server does not reject a pick of a removed option (it is always
+  wrong). This is accepted for v1.
+- Phone a friend: shows "Your friend thinks the answer is <letter>". It never says whether the friend is right.
+  `hintIsCorrect` is never read by any player-facing code.
+- Ask the audience: shows a bar and a whole-number percentage for each option. Meaning is also in text, never in colour
+  alone. When fewer than 3 votes were counted it shows "Not enough audience votes". Only the percentages are shown,
+  never individual votes.
+- The safe reader returns a lifeline's result only when it was used at the current position, and never returns
+  `hintIsCorrect`.
 
 ## 20. Walk away and final result
 
 ### 20.1 Walk away
-- Only the contestant can walk away, and only while the status is `revealed` (after a correct answer, before the host presses Next). The winnings are the ladder amount at the current position.
-- The contestant confirms with a second tap. The browser sends only the session id; the server finds the caller's participant id and runs the walk-away event as the contestant.
-- If the host presses Next first, the walk-away is refused with a friendly message. Whichever request reaches the server first wins. The host page tells the host that the contestant can walk away until Next is pressed.
+
+- Only the contestant can walk away, and only while the status is `revealed` (after a correct answer, before the host
+  presses Next). The winnings are the ladder amount at the current position.
+- The contestant confirms with a second tap. The browser sends only the session id; the server finds the caller's
+  participant id and runs the walk-away event as the contestant.
+- If the host presses Next first, the walk-away is refused with a friendly message. Whichever request reaches the server
+  first wins. The host page tells the host that the contestant can walk away until Next is pressed.
 
 ### 20.2 Final result view
-- When the status is `finished`, every screen (players and host) shows the same final view in the same page: a headline with the contestant's display name and winnings in naira, the finish reason in words, the number of questions answered correctly out of 15, the lifelines used, and, only when the game ended with a reveal, the last question with its correct option marked.
-- Questions answered correctly: the position if the last result was correct, otherwise the position minus one, and 0 when the position is 0.
+
+- When the status is `finished`, every screen (players and host) shows the same final view in the same page: a headline
+  with the contestant's display name and winnings in naira, the finish reason in words, the number of questions answered
+  correctly out of 15, the lifelines used, and, only when the game ended with a reveal, the last question with its
+  correct option marked.
+- Questions answered correctly: the position if the last result was correct, otherwise the position minus one, and 0
+  when the position is 0.
 - A game that ended without a reveal shows no correct answer. Individual votes are never shown.
 - There is no separate results route.

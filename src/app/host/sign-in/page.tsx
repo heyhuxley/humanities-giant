@@ -5,14 +5,18 @@ import {Card} from '@/components/stage/card';
 import {Field} from '@/components/stage/field';
 import {InlineAlert} from '@/components/stage/inline-alert';
 import {PageHeader} from '@/components/stage/page-header';
+import {parseSignInForm} from '../../../lib/auth/parse-sign-in-form';
 
 async function signIn(formData: FormData) {
 	'use server';
 	
-	const email = String(formData.get('email') ?? '');
-	const password = String(formData.get('password') ?? '');
+	const parsed = parseSignInForm(formData);
+	if (!parsed.ok) redirect('/host/sign-in?error=invalid');
 	const supabase = await createClient();
-	const {error} = await supabase.auth.signInWithPassword({email, password});
+	const {error} = await supabase.auth.signInWithPassword({
+		email: parsed.email,
+		password: parsed.password,
+	});
 	if (error) redirect('/host/sign-in?error=invalid');
 	redirect('/host');
 }
@@ -21,7 +25,7 @@ export default async function HostSignInPage({searchParams}: Readonly<{ searchPa
 	const {error} = await searchParams;
 	return (
 		<main id="main" tabIndex={-1}
-		      className="mx-auto w-full max-w-6xl space-y-8 px-4 py-8 outline-none sm:px-6 sm:py-12">
+		      className="mx-auto w-full max-w-6xl space-y-8 px-4 py-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember focus-visible:ring-offset-2 focus-visible:ring-offset-ink sm:px-6 sm:py-12">
 			<PageHeader title="Host sign in"/>
 			<div className="mx-auto w-full max-w-xl">
 				<Card heading="Welcome back">
