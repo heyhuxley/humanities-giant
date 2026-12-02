@@ -450,7 +450,7 @@ shown. It is cleared only in `waiting`.
 - Timer knock: allowed for any caller who can read the session through their own access rules (a participant or the
   host). The server sends `timer_expired` with the system actor. An early or repeated knock is a harmless no-op, not an
   error.
-- Timer knocks and votes are not rate limited in v1 (see the v2 list).
+- Timer knocks and votes are not rate limited in v1 (see section 21).
 
 ### 18.7 Answering screens
 
@@ -581,3 +581,25 @@ shown. It is cleared only in `waiting`.
   when the position is 0.
 - A game that ended without a reveal shows no correct answer. Individual votes are never shown.
 - There is no separate results route.
+
+## 21. Rate limiting
+
+### 21.1 Rules
+| Rule | Counted per | Limit | Counts |
+|---|---|---|---|
+| join_flood | client IP | 300 per 10 minutes | every join attempt |
+| join_fail | client IP | 40 per 10 minutes | only join attempts that fail with a well-formed code that does not exist or is closed |
+| host_signin | client IP plus a hash of the email | 10 per 15 minutes | every host sign-in attempt |
+| vote | user | 20 per 10 seconds | every vote attempt |
+| knock | user | 60 per minute | every timer knock |
+| player_action | user | 30 per minute | every answer, lifeline and walk-away attempt |
+
+Host actions behind the host login are not limited.
+
+### 21.2 Behaviour
+- Limits are shared across server instances in a Redis store. They are checked before any database or admin work. For pre-login actions (join, host sign-in) the check comes first; for the rest it comes right after the caller is verified.
+- The join action checks join_flood first and join_fail (without counting) before it signs anyone in. A failed join counts toward join_fail only after the join returns "unavailable". Malformed codes and a full session do not count.
+- If the limiter store is unavailable or slow, the action proceeds (fail open) and a fixed-label log line is written. A rate limiter never stops a game.
+- The client IP comes from the request headers set by the hosting platform (`x-real-ip`, then the first `x-forwarded-for` entry) and is used only if it is a valid IP address; otherwise it is "unknown". Nothing in the store contains an email, a display name, a code or an answer; email is stored only as a hash.
+- A limited request returns a friendly message with an approximate wait and does no further work. Timer knocks that are limited fail silently.
+- Supabase Auth has its own per-IP limits. Anonymous sign-ins are made from the server, so they share the server's address: the dashboard limit for anonymous sign-ins must be raised well above expected usage.
