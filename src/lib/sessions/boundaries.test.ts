@@ -285,6 +285,65 @@ function filesUsingDangerouslySetInnerHTML(filesToCheck: SourceFile[]): string[]
     .sort();
 }
 
+function rateLimitPurityViolations(file: SourceFile): string[] {
+  if (!file.path.startsWith('src/lib/ratelimit/') || /\.test\.tsx?$/i.test(file.path)) {
+    return [];
+  }
+
+  const violations = extractImports(file.source)
+    .map((specifier) => resolveSpecifier(specifier, file.path))
+    .filter((specifier) =>
+      specifier !== 'src/lib/ratelimit' && !specifier.startsWith('src/lib/ratelimit/'),
+    )
+    .map((specifier) => `import:${specifier}`);
+
+  const forbiddenText = [
+    ['process', /\bprocess\b/i],
+    ['window', /\bwindow\b/i],
+    ['document', /\bdocument\b/i],
+    ['Date.now', /\bDate\s*\.\s*now\b/i],
+    ['Math.random', /\bMath\s*\.\s*random\b/i],
+    ['setTimeout', /\bsetTimeout\b/i],
+    ['setInterval', /\bsetInterval\b/i],
+    ['node:crypto', /node:crypto/i],
+    ['@upstash', /@upstash/i],
+    ['supabase', /supabase/i],
+    ['next/', /next\//i],
+    ['react', /\breact\b/i],
+  ] as const;
+
+  for (const [name, pattern] of forbiddenText) {
+    if (pattern.test(file.source)) violations.push(name);
+  }
+
+  return violations.sort();
+}
+
+function misplacedClientIpHeaders(filesToCheck: SourceFile[]): string[] {
+  return filesToCheck
+    .filter((file) => file.path.startsWith('src/lib/ratelimit/'))
+    .filter((file) => !/\.test\.tsx?$/i.test(file.path))
+    .filter((file) =>
+      (file.source.includes('x-forwarded-for') || file.source.includes('x-real-ip')) &&
+      file.path !== 'src/lib/ratelimit/client-ip.ts',
+    )
+    .map((file) => file.path)
+    .sort();
+}
+
+function appRateLimitImporters(filesToCheck: SourceFile[]): string[] {
+  return filesToCheck
+    .filter((file) => file.path.startsWith('src/app/'))
+    .filter((file) => !/\.test\.tsx?$/i.test(file.path))
+    .filter((file) => extractImports(file.source).some((specifier) => {
+      const importedPath = resolveSpecifier(specifier, file.path);
+      return importedPath === 'src/lib/ratelimit' ||
+        importedPath.startsWith('src/lib/ratelimit/');
+    }))
+    .map((file) => file.path)
+    .sort();
+}
+
 function importsClientCountdown(page: SourceFile, component: SourceFile): boolean {
   const countdownImports = extractImports(page.source).filter((specifier) =>
     resolveSpecifier(specifier, page.path) === COUNTDOWN_TIMER,
@@ -1765,5 +1824,82 @@ describe('session import boundaries', () => {
       'src/components/fake.tsx',
     ]);
     expect(filesUsingDangerouslySetInnerHTML(files)).toEqual([]);
+  });
+
+  it('keeps rate limit policy modules pure and confines client IP headers', () => {
+    const fakeFiles: SourceFile[] = [
+      {
+        path: 'src/lib/ratelimit/fake.ts',
+        source: [
+          "import value from 'react';",
+          "import { x } from '../sessions/outside';",
+          'process.env; window.location; document.title; Date.now(); Math.random();',
+          'setTimeout(() => {}, 1); setInterval(() => {}, 1);',
+          "import 'node:crypto';",
+          "import '@upstash/redis';",
+          "import 'supabase';",
+          "import 'next/server';",
+        ].join('\n'),
+      },
+      {
+        path: 'src/lib/ratelimit/rules.ts',
+        source: "const header = 'x-real-ip';",
+      },
+    ];
+
+    expect(rateLimitPurityViolations(fakeFiles[0])).toEqual([
+      '@upstash',
+      'Date.now',
+      'Math.random',
+      'document',
+      'import:@upstash/redis',
+      'import:src/lib/sessions/outside',
+      'import:node:crypto',
+      'import:next/server',
+      'import:react',
+      'import:supabase',
+      'node:crypto',
+      'next/',
+      'process',
+      'react',
+      'setInterval',
+      'setTimeout',
+      'supabase',
+      'window',
+    ].sort());
+    expect(misplacedClientIpHeaders(fakeFiles)).toEqual(['src/lib/ratelimit/rules.ts']);
+
+    const realRateLimitFiles = files.filter((file) =>
+      file.path.startsWith('src/lib/ratelimit/') && !/\.test\.tsx?$/i.test(file.path),
+    );
+    expect(realRateLimitFiles.map((file) => file.path).sort()).toEqual([
+      'src/lib/ratelimit/client-ip.ts',
+      'src/lib/ratelimit/decision.ts',
+      'src/lib/ratelimit/messages.ts',
+      'src/lib/ratelimit/rules.ts',
+    ]);
+    expect(realRateLimitFiles.flatMap(rateLimitPurityViolations)).toEqual([]);
+    expect(misplacedClientIpHeaders(realRateLimitFiles)).toEqual([]);
+    expect(realRateLimitFiles.find((file) => file.path === 'src/lib/ratelimit/client-ip.ts')
+      ?.source.includes('x-real-ip')).toBe(true);
+    expect(realRateLimitFiles.find((file) => file.path === 'src/lib/ratelimit/client-ip.ts')
+      ?.source.includes('x-forwarded-for')).toBe(true);
+  });
+
+  it('keeps the rate limit policy out of app imports until the next slice', () => {
+    const fakeFiles: SourceFile[] = [
+      {
+        path: 'src/app/fake.ts',
+        source: "import { toDecision } from '../lib/ratelimit/decision';",
+      },
+      {
+        path: 'src/app/fake.test.ts',
+        source: "import { toDecision } from '../lib/ratelimit/decision';",
+      },
+    ];
+
+    expect(appRateLimitImporters(fakeFiles)).toEqual(['src/app/fake.ts']);
+    // The next slice relaxes this to actions.ts files only.
+    expect(appRateLimitImporters(files)).toEqual([]);
   });
 });
