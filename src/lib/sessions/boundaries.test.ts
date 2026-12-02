@@ -227,6 +227,64 @@ function sourceFiles(directory: string): SourceFile[] {
   });
 }
 
+function securityHeaderPurityViolations(file: SourceFile): string[] {
+  if (file.path !== 'src/lib/security/security-headers.ts') return [];
+
+  const violations: string[] = [];
+  if (/\b(?:process|window|document)\b/.test(file.source)) violations.push('forbidden-global');
+  if (/\bDate\s*\.\s*now\b/.test(file.source)) violations.push('Date.now');
+  if (/\bMath\s*\.\s*random\b/.test(file.source)) violations.push('Math.random');
+  if (extractImports(file.source).some((specifier) =>
+    /^(?:react(?:\/.*)?|next(?:\/.*)?|@supabase(?:\/.*)?|supabase(?:\/.*)?)$/.test(specifier),
+  )) {
+    violations.push('forbidden-import');
+  }
+
+  return violations.sort();
+}
+
+function nextConfigBoundaryViolations(file: SourceFile): string[] {
+  if (file.path !== 'next.config.ts') return [];
+
+  const violations: string[] = [];
+  const imports = extractImports(file.source);
+  if (imports.some((specifier) =>
+    specifier !== 'next' && specifier !== './src/lib/security/security-headers',
+  )) {
+    violations.push('unexpected-import');
+  }
+  if (!/\bpoweredByHeader\s*:\s*false\b/.test(file.source)) {
+    violations.push('poweredByHeader-not-disabled');
+  }
+
+  return violations.sort();
+}
+
+const SECURITY_HEADER_NAMES = [
+  ['Content-Security-', 'Policy'].join(''),
+  ['X-Frame-', 'Options'].join(''),
+  ['Strict-Transport-', 'Security'].join(''),
+];
+
+function filesSettingSecurityHeaders(filesToCheck: SourceFile[]): string[] {
+  return filesToCheck
+    .filter((file) => !file.path.startsWith('src/lib/security/'))
+    .filter((file) => !/\.test\.tsx?$/i.test(file.path))
+    .filter((file) => SECURITY_HEADER_NAMES.some((name) => file.source.includes(name)))
+    .map((file) => file.path)
+    .sort();
+}
+
+function filesUsingDangerouslySetInnerHTML(filesToCheck: SourceFile[]): string[] {
+  return filesToCheck
+    .filter((file) =>
+      file.path.startsWith('src/app/') || file.path.startsWith('src/components/'),
+    )
+    .filter((file) => /\bdangerouslySetInnerHTML\b/.test(file.source))
+    .map((file) => file.path)
+    .sort();
+}
+
 function importsClientCountdown(page: SourceFile, component: SourceFile): boolean {
   const countdownImports = extractImports(page.source).filter((specifier) =>
     resolveSpecifier(specifier, page.path) === COUNTDOWN_TIMER,
@@ -1615,5 +1673,97 @@ describe('session import boundaries', () => {
       'src/components/stage/no-handler.tsx',
     ]);
     expect(findInvalidClientStageFiles(files)).toEqual([]);
+  });
+
+  it('keeps the security header module pure, including against fake forbidden sources', () => {
+    const fakeFile: SourceFile = {
+      path: 'src/lib/security/security-headers.ts',
+      source: [
+        "import React from 'react';",
+        "import { NextResponse } from 'next/server';",
+        "import { createClient } from '@supabase/supabase-js';",
+        'const env = process.env.NODE_ENV; window.location; document.title;',
+        'Date.now(); Math.random();',
+      ].join('\n'),
+    };
+    const realFile = files.find((file) => file.path === fakeFile.path);
+
+    expect(securityHeaderPurityViolations(fakeFile)).toEqual([
+      'Date.now',
+      'Math.random',
+      'forbidden-global',
+      'forbidden-import',
+    ]);
+    expect(realFile).toBeDefined();
+    if (realFile) expect(securityHeaderPurityViolations(realFile)).toEqual([]);
+  });
+
+  it('limits next.config imports and disables the powered by header', () => {
+    const fakeFiles: SourceFile[] = [
+      {
+        path: 'next.config.ts',
+        source: "import next from 'next'; import helper from './src/lib/security/security-headers'; import fs from 'node:fs'; poweredByHeader: true;",
+      },
+    ];
+    const realConfig: SourceFile = {
+      path: 'next.config.ts',
+      source: readFileSync(join(process.cwd(), 'next.config.ts'), 'utf8'),
+    };
+
+    expect(nextConfigBoundaryViolations(fakeFiles[0])).toEqual([
+      'poweredByHeader-not-disabled',
+      'unexpected-import',
+    ]);
+    expect(nextConfigBoundaryViolations(realConfig)).toEqual([]);
+  });
+
+  it('does not set security headers elsewhere in src, including fake sources', () => {
+    const fakeFiles: SourceFile[] = [
+      {
+        path: 'src/app/fake.tsx',
+        source: "response.headers.set('Content-Security-Policy', \"default-src 'self'\");",
+      },
+      {
+        path: 'src/components/fake.tsx',
+        source: "const key = 'X-Frame-Options';",
+      },
+      {
+        path: 'src/lib/security/security-headers.ts',
+        source: "const key = 'Strict-Transport-Security';",
+      },
+      {
+        path: 'src/app/security.test.ts',
+        source: "const key = 'Content-Security-Policy';",
+      },
+    ];
+
+    expect(filesSettingSecurityHeaders(fakeFiles)).toEqual([
+      'src/app/fake.tsx',
+      'src/components/fake.tsx',
+    ]);
+    expect(filesSettingSecurityHeaders(files)).toEqual([]);
+  });
+
+  it('rejects dangerouslySetInnerHTML in app and component files, including inline scripts', () => {
+    const fakeFiles: SourceFile[] = [
+      {
+        path: 'src/app/fake.tsx',
+        source: '<script dangerouslySetInnerHTML={{ __html: "alert(1)" }} />',
+      },
+      {
+        path: 'src/components/fake.tsx',
+        source: 'const props = { dangerouslySetInnerHTML: value };',
+      },
+      {
+        path: 'src/lib/fake.ts',
+        source: 'const props = { dangerouslySetInnerHTML: value };',
+      },
+    ];
+
+    expect(filesUsingDangerouslySetInnerHTML(fakeFiles)).toEqual([
+      'src/app/fake.tsx',
+      'src/components/fake.tsx',
+    ]);
+    expect(filesUsingDangerouslySetInnerHTML(files)).toEqual([]);
   });
 });
