@@ -6,12 +6,22 @@ import {Field} from '@/components/stage/field';
 import {InlineAlert} from '@/components/stage/inline-alert';
 import {PageHeader} from '@/components/stage/page-header';
 import {parseSignInForm} from '../../../lib/auth/parse-sign-in-form';
+import {guardHostSignIn} from '../../../lib/ratelimit/guards';
+import {getLimiter} from '../../../lib/ratelimit/limiter';
+import {hashEmailForKey} from '../../../lib/ratelimit/email-hash';
+import {getRequestIp} from '../../../lib/ratelimit/request-ip';
 
 async function signIn(formData: FormData) {
 	'use server';
 	
 	const parsed = parseSignInForm(formData);
 	if (!parsed.ok) redirect('/host/sign-in?error=invalid');
+	const guard = await guardHostSignIn(
+		{limiter: getLimiter(), now: Date.now},
+		await getRequestIp(),
+		hashEmailForKey(parsed.email),
+	);
+	if (!guard.allowed) redirect('/host/sign-in?error=limited');
 	const supabase = await createClient();
 	const {error} = await supabase.auth.signInWithPassword({
 		email: parsed.email,
@@ -36,7 +46,11 @@ export default async function HostSignInPage({searchParams}: Readonly<{ searchPa
 						       label="Password"/>
 						<Button type="submit" size="large">Sign in</Button>
 					</form>
-					{error === 'invalid' ? <InlineAlert>Invalid email or password</InlineAlert> : null}
+					{error === 'limited'
+						? <InlineAlert>Too many sign-in attempts. Try again in a few minutes.</InlineAlert>
+						: error !== undefined
+							? <InlineAlert>Invalid email or password</InlineAlert>
+							: null}
 				</Card>
 			</div>
 		</main>

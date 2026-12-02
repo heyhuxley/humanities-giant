@@ -64,9 +64,16 @@ const CONTESTANT_FORBIDDEN_IMPORTS = [
   'src/app/host',
 ];
 const NODE_CRYPTO_ALLOWED_FILES = [
+  'src/lib/ratelimit/email-hash.ts',
   'src/lib/sessions/join-code.ts',
   'src/lib/sessions/session-event-deps.ts',
 ].sort();
+const PURE_RATE_LIMIT_PATHS = [
+  'src/lib/ratelimit/rules.ts',
+  'src/lib/ratelimit/client-ip.ts',
+  'src/lib/ratelimit/decision.ts',
+  'src/lib/ratelimit/messages.ts',
+];
 const DATABASE_ANSWER_COLUMN = 'correct' + '_index';
 const PUBLIC_ANSWER_IDENTIFIER = ['correct', 'Index'].join('');
 const HOST_SENSITIVE_FIELDS = ['question_answers', DATABASE_ANSWER_COLUMN, 'session_private'];
@@ -286,9 +293,8 @@ function filesUsingDangerouslySetInnerHTML(filesToCheck: SourceFile[]): string[]
 }
 
 function rateLimitPurityViolations(file: SourceFile): string[] {
-  if (!file.path.startsWith('src/lib/ratelimit/') || /\.test\.tsx?$/i.test(file.path)) {
-    return [];
-  }
+  // RL-1 purity applies only to the four policy and IP parsing modules.
+  if (!PURE_RATE_LIMIT_PATHS.includes(file.path)) return [];
 
   const violations = extractImports(file.source)
     .map((specifier) => resolveSpecifier(specifier, file.path))
@@ -1829,7 +1835,7 @@ describe('session import boundaries', () => {
   it('keeps rate limit policy modules pure and confines client IP headers', () => {
     const fakeFiles: SourceFile[] = [
       {
-        path: 'src/lib/ratelimit/fake.ts',
+        path: 'src/lib/ratelimit/rules.ts',
         source: [
           "import value from 'react';",
           "import { x } from '../sessions/outside';",
@@ -1870,7 +1876,7 @@ describe('session import boundaries', () => {
     expect(misplacedClientIpHeaders(fakeFiles)).toEqual(['src/lib/ratelimit/rules.ts']);
 
     const realRateLimitFiles = files.filter((file) =>
-      file.path.startsWith('src/lib/ratelimit/') && !/\.test\.tsx?$/i.test(file.path),
+      PURE_RATE_LIMIT_PATHS.includes(file.path),
     );
     expect(realRateLimitFiles.map((file) => file.path).sort()).toEqual([
       'src/lib/ratelimit/client-ip.ts',
@@ -1886,7 +1892,7 @@ describe('session import boundaries', () => {
       ?.source.includes('x-forwarded-for')).toBe(true);
   });
 
-  it('keeps the rate limit policy out of app imports until the next slice', () => {
+  it('limits rate limit app imports to server actions and host sign in', () => {
     const fakeFiles: SourceFile[] = [
       {
         path: 'src/app/fake.ts',
@@ -1899,7 +1905,124 @@ describe('session import boundaries', () => {
     ];
 
     expect(appRateLimitImporters(fakeFiles)).toEqual(['src/app/fake.ts']);
-    // The next slice relaxes this to actions.ts files only.
-    expect(appRateLimitImporters(files)).toEqual([]);
+    expect(appRateLimitImporters(files)).toEqual([
+      'src/app/host/sign-in/page.tsx',
+      'src/app/join/actions.ts',
+      'src/app/knock/actions.ts',
+      'src/app/play/[sessionId]/actions.ts',
+    ]);
+
+    const appImporters = files.filter((file) =>
+      appRateLimitImporters([file]).length > 0,
+    );
+    for (const file of appImporters) {
+      expect(file.path.endsWith('/actions.ts') || file.path === 'src/app/host/sign-in/page.tsx')
+        .toBe(true);
+      expect(isClientFile(file.source)).toBe(false);
+    }
+  });
+
+  it('keeps rate limit dependencies and secrets inside their server modules', () => {
+    const runtimeFiles = files.filter((file) =>
+      file.path.startsWith('src/lib/ratelimit/') && !/\.test\.tsx?$/i.test(file.path),
+    );
+    const onlyImport = (specifier: string): string[] =>
+      runtimeFiles
+        .filter((file) => extractImports(file.source).includes(specifier))
+        .map((file) => file.path);
+
+    expect(onlyImport('@upstash/ratelimit'))
+      .toEqual(['src/lib/ratelimit/limiter.ts']);
+    expect(onlyImport('@upstash/redis'))
+      .toEqual(['src/lib/ratelimit/limiter.ts']);
+    expect(onlyImport('node:crypto'))
+      .toEqual(['src/lib/ratelimit/email-hash.ts']);
+    expect(onlyImport('next/headers'))
+      .toEqual(['src/lib/ratelimit/request-ip.ts']);
+
+    const limiter = runtimeFiles.find((file) => file.path === 'src/lib/ratelimit/limiter.ts');
+    expect(limiter?.source).toContain(['UPSTASH', 'REDIS', 'REST', 'URL'].join('_'));
+    expect(limiter?.source).toContain(['UPSTASH', 'REDIS', 'REST', 'TOKEN'].join('_'));
+    const redisEnvPattern = new RegExp(
+      `${['UPSTASH', 'REDIS', 'REST'].join('_')}_(?:URL|TOKEN)`,
+    );
+    expect(files.filter((file) =>
+      file.path !== 'src/lib/ratelimit/limiter.ts' &&
+      redisEnvPattern.test(file.source),
+    )).toEqual([]);
+    expect(files.filter((file) => /\bNEXT_PUBLIC_[A-Z0-9_]*UPSTASH[A-Z0-9_]*\b/.test(file.source)))
+      .toEqual([]);
+
+    for (const path of ['src/lib/ratelimit/limiter-core.ts', 'src/lib/ratelimit/guards.ts']) {
+      const source = runtimeFiles.find((file) => file.path === path);
+      expect(source).toBeDefined();
+      expect(source?.source).not.toMatch(/\b(?:process|node:crypto)\b/);
+      const importedModules = extractImports(source?.source ?? '').map((specifier) =>
+        resolveSpecifier(specifier, path),
+      );
+      expect(importedModules.filter((specifier) => specifier.startsWith('@upstash/')))
+        .toEqual([]);
+      expect(importedModules.filter((specifier) =>
+        /^(?:next|react|supabase)(?:\/|$)/.test(specifier),
+      )).toEqual([]);
+    }
+  });
+
+  it('keeps limiter logs to single fixed string labels', () => {
+    const runtimeFiles = files.filter((file) =>
+      file.path.startsWith('src/lib/ratelimit/') && !/\.test\.tsx?$/i.test(file.path),
+    );
+    for (const file of runtimeFiles) {
+      const consoleCalls = [...file.source.matchAll(/\bconsole\s*\.\s*[A-Za-z_$][\w$]*\s*\(/g)];
+      const fixedErrorCalls = [
+        ...file.source.matchAll(/\bconsole\s*\.\s*error\s*\(\s*'[^'\r\n]*'\s*\)/g),
+      ];
+      expect(fixedErrorCalls.length, file.path).toBe(consoleCalls.length);
+    }
+  });
+
+  it('orders all seven action guards before parsing or authentication work', () => {
+    // This text scan slices at the next exported declaration; it does not parse nested syntax.
+    function functionSource(path: string, name: string): string {
+      const file = files.find((entry) => entry.path === path);
+      if (!file) return '';
+      const start = file.source.search(
+        new RegExp(`(?:export\\s+)?(?:default\\s+)?(?:async\\s+)?function\\s+${name}\\s*\\(`),
+      );
+      if (start < 0) return '';
+      const remaining = file.source.slice(start);
+      const nextExport = remaining.slice(1).search(/\nexport\b/);
+      return nextExport < 0 ? remaining : remaining.slice(0, nextExport + 1);
+    }
+
+    const join = functionSource('src/app/join/actions.ts', 'joinSessionAction');
+    expect(join.indexOf('guardJoinBefore')).toBeGreaterThanOrEqual(0);
+    expect(join.indexOf('guardJoinBefore')).toBeLessThan(join.indexOf('parseJoinForm'));
+    expect(join.indexOf('guardJoinBefore')).toBeLessThan(join.indexOf('signInAnonymously'));
+    expect(join.indexOf('recordJoinFailure')).toBeGreaterThan(join.indexOf('joinSession('));
+    expect(join).toMatch(
+      /if\s*\(result\.reason\s*===\s*'unavailable'\)\s*\{\s*await\s+recordJoinFailure\s*\(/,
+    );
+    expect([...join.matchAll(/\brecordJoinFailure\b/g)]).toHaveLength(1);
+
+    const signIn = functionSource('src/app/host/sign-in/page.tsx', 'signIn');
+    expect(signIn.indexOf('guardHostSignIn')).toBeGreaterThanOrEqual(0);
+    expect(signIn.indexOf('guardHostSignIn')).toBeLessThan(signIn.indexOf('signInWithPassword'));
+
+    const playerActions = [
+      ['castVoteAction', 'parseVoteForm'],
+      ['submitAnswerAction', 'parseSubmitAnswerForm'],
+      ['useLifelineAction', 'parseLifelineForm'],
+      ['walkAwayAction', 'parseWalkAwayForm'],
+    ] as const;
+    for (const [action, parser] of playerActions) {
+      const body = functionSource('src/app/play/[sessionId]/actions.ts', action);
+      expect(body.indexOf('guardUser'), action).toBeGreaterThan(body.indexOf('getVerifiedUserId'));
+      expect(body.indexOf('guardUser'), action).toBeLessThan(body.indexOf(parser));
+    }
+
+    const knock = functionSource('src/app/knock/actions.ts', 'knockAction');
+    expect(knock.indexOf('guardUser')).toBeGreaterThan(knock.indexOf('getVerifiedUserId'));
+    expect(knock.indexOf('guardUser')).toBeLessThan(knock.indexOf('parseKnockForm'));
   });
 });

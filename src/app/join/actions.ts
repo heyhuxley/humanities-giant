@@ -5,6 +5,9 @@ import { isAnonymousClaims } from '@/lib/auth/is-host';
 import { joinFailureMessage, SIGNED_IN_JOIN_MESSAGE } from '@/lib/sessions/join-messages';
 import { joinSession, type JoinSessionResult } from '@/lib/sessions/join-session';
 import { parseJoinForm, type JoinFormErrors, type JoinFormValues } from '@/lib/sessions/parse-join-form';
+import { guardJoinBefore, recordJoinFailure } from '@/lib/ratelimit/guards';
+import { getLimiter } from '@/lib/ratelimit/limiter';
+import { getRequestIp } from '@/lib/ratelimit/request-ip';
 import { createClient } from '@/lib/supabase/server';
 
 export type JoinSessionActionState = {
@@ -48,7 +51,11 @@ export async function joinSessionAction(
   _previous: JoinSessionActionState,
   formData: FormData,
 ): Promise<JoinSessionActionState> {
+  const ip = await getRequestIp();
+  const guard = await guardJoinBefore({ limiter: getLimiter(), now: Date.now }, ip);
   const values = submittedValues(formData);
+  if (!guard.allowed) return failedState(guard.message, values);
+
   const parsed = parseJoinForm(formData);
   if (!parsed.ok) return { errors: parsed.errors, formError: null, values };
 
@@ -98,6 +105,11 @@ export async function joinSessionAction(
   } catch {
     return failedState(joinFailureMessage('unknown'), normalizedValues);
   }
-  if (!result.ok) return failedState(joinFailureMessage(result.reason), normalizedValues);
+  if (!result.ok) {
+    if (result.reason === 'unavailable') {
+      await recordJoinFailure({ limiter: getLimiter(), now: Date.now }, ip);
+    }
+    return failedState(joinFailureMessage(result.reason), normalizedValues);
+  }
   redirect(`/play/${result.sessionId}`);
 }

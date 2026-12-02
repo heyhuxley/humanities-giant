@@ -8,6 +8,8 @@ import { createRunSessionEventDeps } from '../../lib/sessions/session-event-deps
 import { runSessionEvent } from '../../lib/sessions/run-session-event';
 import { getVerifiedUserId } from '../../lib/sessions/verified-user';
 import { createClient } from '../../lib/supabase/server';
+import { guardUser } from '../../lib/ratelimit/guards';
+import { getLimiter } from '../../lib/ratelimit/limiter';
 
 type KnockActionState = { error: string | null };
 
@@ -17,6 +19,8 @@ export async function knockAction(
 ): Promise<KnockActionState> {
   const userId = await getVerifiedUserId();
   if (userId === null) return { error: null };
+  const guard = await guardUser({ limiter: getLimiter(), now: Date.now }, 'knock', userId);
+  if (!guard.allowed) return { error: null };
 
   const parsed = parseKnockForm(formData);
   if (!parsed.ok) return { error: parsed.error };
