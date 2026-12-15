@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "seed:questions": "node --env-file=.env.local scripts/seed-questions.mjs"
+    "seed:questions": "node --env-file=.env.local scripts/seed-questions.mjs",
+    "access:check": "node --env-file=.env.local scripts/access-check.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
