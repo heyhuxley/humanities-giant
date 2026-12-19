@@ -24,6 +24,8 @@ import { runSessionEvent } from '../../../lib/sessions/run-session-event';
 import { voteFailureMessage } from '../../../lib/sessions/vote-messages';
 import { getVerifiedUserId } from '../../../lib/sessions/verified-user';
 import { createClient } from '../../../lib/supabase/server';
+import { guardUser } from '../../../lib/ratelimit/guards';
+import { getLimiter } from '../../../lib/ratelimit/limiter';
 
 type PlayerActionState = { error: string | null };
 
@@ -47,6 +49,8 @@ export async function walkAwayAction(
 ): Promise<PlayerActionState> {
   const userId = await getVerifiedUserId();
   if (userId === null) return { error: 'Please rejoin the session.' };
+  const guard = await guardUser({ limiter: getLimiter(), now: Date.now }, 'player_action', userId);
+  if (!guard.allowed) return { error: guard.message };
 
   const parsed = parseWalkAwayForm(formData);
   if (!parsed.ok) return { error: parsed.error };
@@ -90,6 +94,8 @@ export async function useLifelineAction(
 ): Promise<PlayerActionState> {
   const userId = await getVerifiedUserId();
   if (userId === null) return { error: 'Please rejoin the session.' };
+  const guard = await guardUser({ limiter: getLimiter(), now: Date.now }, 'player_action', userId);
+  if (!guard.allowed) return { error: guard.message };
 
   const parsed = parseLifelineForm(formData);
   if (!parsed.ok) return { error: parsed.error };
@@ -134,6 +140,8 @@ export async function submitAnswerAction(
 ): Promise<PlayerActionState> {
   const userId = await getVerifiedUserId();
   if (userId === null) return { error: 'Please rejoin the session.' };
+  const guard = await guardUser({ limiter: getLimiter(), now: Date.now }, 'player_action', userId);
+  if (!guard.allowed) return { error: guard.message };
 
   const parsed = parseSubmitAnswerForm(formData);
   if (!parsed.ok) return { error: parsed.error };
@@ -173,6 +181,8 @@ export async function castVoteAction(
 ): Promise<PlayerActionState> {
   const userId = await getVerifiedUserId();
   if (userId === null) return { error: 'Please rejoin the session.' };
+  const guard = await guardUser({ limiter: getLimiter(), now: Date.now }, 'vote', userId);
+  if (!guard.allowed) return { error: guard.message };
 
   const parsed = parseVoteForm(formData);
   if (!parsed.ok) return { error: parsed.error };
