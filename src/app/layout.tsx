@@ -1,17 +1,16 @@
 import type {Metadata, Viewport} from "next";
-import {Fraunces, Instrument_Sans} from "next/font/google";
+import {Bricolage_Grotesque, Figtree} from "next/font/google";
 import "./globals.css";
 
-const fraunces = Fraunces({
-	variable: "--font-fraunces",
+const bricolageGrotesque = Bricolage_Grotesque({
+	variable: "--font-bricolage",
 	subsets: ["latin"],
 	display: "swap",
-	fallback: ["Georgia", "Times New Roman", "serif"],
-	axes: ["opsz"],
+	fallback: ["Arial", "Helvetica", "sans-serif"],
 });
 
-const instrumentSans = Instrument_Sans({
-	variable: "--font-instrument-sans",
+const figtree = Figtree({
+	variable: "--font-figtree",
 	subsets: ["latin"],
 	display: "swap",
 	fallback: ["Arial", "Helvetica", "sans-serif"],
@@ -27,14 +26,14 @@ export const metadata: Metadata = {
 
 // Browser theme metadata cannot resolve the ink CSS token.
 export const viewport: Viewport = {
-	themeColor: "#12100E",
+	themeColor: "var(--color-ink)",
 };
 
 export default function RootLayout({children}: LayoutProps<"/">) {
 	return (
 		<html
 			lang="en"
-			className={`${fraunces.variable} ${instrumentSans.variable} h-full antialiased`}
+			className={`${bricolageGrotesque.variable} ${figtree.variable} h-full antialiased`}
 		>
 		<body className="min-h-full flex flex-col font-body">
 		<a

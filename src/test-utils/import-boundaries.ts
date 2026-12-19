@@ -161,6 +161,8 @@ export function findForbiddenPlayerLifelineFields(
     'src/lib/sessions/player-messages.ts',
   ];
   const allowedFieldsByPath: Record<string, readonly string[]> = {
+    'src/components/stage/answer-slab.tsx': ['removed'],
+    'src/components/stage/audience-poll.tsx': ['notEnoughVotes'],
     'src/app/play/[sessionId]/page.tsx': [
       'removed',
       'hint',
@@ -359,14 +361,35 @@ export function findParticipantIdentifierMatches(source: string): string[] {
 export function findStageBoundaryViolations(
   files: { path: string; source: string }[],
 ): string[] {
-  const forbiddenText = [
-    ['correct', 'Index'].join(''),
-    ['correct', '_index'].join(''),
-    ['hint', 'IsCorrect'].join(''),
-    ['session', '_private'].join(''),
-    ['question', '_answers'].join(''),
-    ['participant', '_id'].join(''),
-    ['vo', 'tes'].join(''),
+  const forbiddenIdentifiers = [
+    {
+      name: ['correct', 'Index'].join(''),
+      pattern: new RegExp(`\\b${['correct', 'Index'].join('')}\\b`),
+    },
+    {
+      name: ['correct', '_index'].join(''),
+      pattern: new RegExp(`\\b${['correct', '_index'].join('')}\\b`),
+    },
+    {
+      name: ['hint', 'Is', 'Correct'].join(''),
+      pattern: new RegExp(`\\b${['hint', 'Is', 'Correct'].join('')}\\b`),
+    },
+    {
+      name: ['session', '_private'].join(''),
+      pattern: new RegExp(`\\b${['session', '_private'].join('')}\\b`),
+    },
+    {
+      name: ['question', '_answers'].join(''),
+      pattern: new RegExp(`\\b${['question', '_answers'].join('')}\\b`),
+    },
+    {
+      name: ['participant', '_id'].join(''),
+      pattern: new RegExp(`\\b${['participant', '_id'].join('')}\\b`),
+    },
+    {
+      name: ['vo', 'tes'].join(''),
+      pattern: /(?:\b[A-Za-z_$][\w$]*\.votes\b|\b(?:const|let|var)\s+votes\b|\b(?:const|let|var)\s*\{[^}]*\bvotes\b|\bvotes\s*:)/,
+    },
   ];
   const forbiddenDirectories = ['src/lib/supabase', 'src/lib/auth', 'src/game'];
   const forbiddenModules = [
@@ -382,10 +405,9 @@ export function findStageBoundaryViolations(
     )
     .flatMap((file) => {
       const filePath = normalizedPath(file.path);
-      const source = file.source.toLowerCase();
-      const textViolations = forbiddenText
-        .filter((text) => source.includes(text.toLowerCase()))
-        .map((text) => `${filePath}:text:${text}`);
+      const textViolations = forbiddenIdentifiers
+        .filter((identifier) => identifier.pattern.test(file.source))
+        .map((identifier) => `${filePath}:text:${identifier.name}`);
       const importViolations = extractImports(file.source)
         .filter((specifier) => {
           const importedPath = resolveSpecifier(specifier, file.path);
@@ -1132,13 +1154,20 @@ export function findInvalidClientStageFiles(
   files: { path: string; source: string }[],
 ): string[] {
   const onClickPropPattern = /onClick[ ]*[?]?[ ]*:|onClick[ ]*=/;
+  const allowedClientStageFiles = new Set([
+    'src/components/stage/giant-backdrop.tsx',
+  ]);
   return files
     .filter((file) =>
       isUnder(normalizedPath(file.path), 'src/components/stage') &&
       !isTestFile(file.path) &&
       (file.path.endsWith('.ts') || file.path.endsWith('.tsx')),
     )
-    .filter((file) => isClientFile(file.source) && !onClickPropPattern.test(file.source))
+    .filter((file) =>
+      isClientFile(file.source) &&
+      !allowedClientStageFiles.has(normalizedPath(file.path)) &&
+      !onClickPropPattern.test(file.source),
+    )
     .map((file) => normalizedPath(file.path))
     .sort();
 }

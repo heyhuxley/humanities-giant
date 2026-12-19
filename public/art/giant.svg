@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 800" role="img" aria-label="Calm giant placeholder">
+  <path d="M320 36C206 36 120 124 120 238v366h400V238C520 124 434 36 320 36Z" fill="#165240" opacity=".42"/>
+  <path d="M320 72C225 72 158 146 158 238v366h324V238C482 146 415 72 320 72Z" fill="#2D6E58" opacity=".18"/>
+  <circle cx="320" cy="210" r="72" fill="#0F3B2E"/>
+  <circle cx="320" cy="194" r="48" fill="#165240"/>
+  <rect x="270" y="268" rx="24" width="100" height="150" fill="#0F3B2E"/>
+  <rect x="190" y="318" rx="52" width="260" height="318" fill="#0F3B2E"/>
+  <rect x="154" y="344" rx="44" width="82" height="260" fill="#165240"/>
+  <rect x="404" y="344" rx="44" width="82" height="260" fill="#165240"/>
+  <rect x="214" y="598" rx="40" width="92" height="150" fill="#0F3B2E"/>
+  <rect x="334" y="598" rx="40" width="92" height="150" fill="#0F3B2E"/>
+  <path d="M248 346h144l-28 54h-88Z" fill="#F4B41A" opacity=".72"/>
+  <path d="M320 400v198" fill="none" stroke="#F7CE5B" stroke-width="12" opacity=".7"/>
+</svg>

@@ -1,18 +1,28 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-ink: #12100E;
-  --color-slab: #1E1B18;
-  --color-slab-raised: #2A2622;
-  --color-rule: #3A352F;
-  --color-bone: #F2EBDD;
-  --color-bone-muted: #A39B8B;
-  --color-ember: #FF5A36;
-  --color-jade: #2FCB97;
-  --color-rose: #E5365D;
-  --color-brass: #C9A15A;
-  --font-display: var(--font-fraunces);
-  --font-body: var(--font-instrument-sans);
+  --color-ink: #0C1512;
+  --color-forest: #0F3B2E;
+  --color-forest-raised: #165240;
+  --color-rule: #2D6E58;
+  --color-cream: #FBF3E4;
+  --color-cream-muted: #B7C4B9;
+  --color-saffron: #F4B41A;
+  --color-saffron-soft: #F7CE5B;
+  --color-emerald: #2FBF71;
+  --color-terracotta: #D9593A;
+
+  --color-slab: var(--color-forest);
+  --color-slab-raised: var(--color-forest-raised);
+  --color-bone: var(--color-cream);
+  --color-bone-muted: var(--color-cream-muted);
+  --color-ember: var(--color-saffron);
+  --color-jade: var(--color-emerald);
+  --color-rose: var(--color-terracotta);
+  --color-brass: var(--color-saffron-soft);
+
+  --font-display: var(--font-bricolage);
+  --font-body: var(--font-figtree);
 }
 
 html {
@@ -23,7 +33,7 @@ html {
 body {
   min-height: 100%;
   background: var(--color-ink);
-  color: var(--color-bone);
+  color: var(--color-cream);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -67,9 +77,21 @@ body {
 .spotlight {
   background: radial-gradient(
     ellipse 72% 95% at 50% 0%,
-    color-mix(in srgb, var(--color-ember) 7%, transparent) 0%,
+    color-mix(in srgb, var(--color-saffron) 5%, transparent) 0%,
     transparent 74%
   );
+}
+
+.stepped-slab {
+  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+}
+
+.stepped-question {
+  clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% calc(100% - 18px), calc(100% - 18px) 100%, 18px 100%, 0 calc(100% - 18px), 0 18px);
+}
+
+.stepped-small {
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
 }
 
 [data-stage-motion][data-phase="locked"] [data-slab][data-state="neutral"] {
@@ -82,6 +104,41 @@ body {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  [data-stage="countdown-bar"] svg[data-ring-progress] {
+    transition: stroke-dashoffset 250ms linear;
+  }
+
+  [data-stage="giant"] [data-giant-breathe] {
+    animation: giant-breathe 8s ease-in-out infinite alternate;
+  }
+
+  [data-stage="giant"] [data-giant-glow] {
+    animation: giant-glow-swell 8s ease-in-out infinite alternate;
+  }
+
+  [data-stage="giant"][data-hidden="true"] [data-giant-breathe],
+  [data-stage="giant"][data-hidden="true"] [data-giant-glow] {
+    animation-play-state: paused;
+  }
+
+  @keyframes giant-breathe {
+    0% {
+      transform: scale(1);
+    }
+    100% {
+      transform: scale(1.025);
+    }
+  }
+
+  @keyframes giant-glow-swell {
+    0% {
+      opacity: 0.18;
+    }
+    100% {
+      opacity: 0.28;
+    }
+  }
+
   [data-slab] {
     transition:
       background-color 250ms ease-out,
