@@ -46,6 +46,7 @@ export default async function HostPage() {
 						href="/host/questions">
 						Manage question bank
 					</Link>
+					<Link className="press inline-flex min-h-14 items-center justify-center rounded-sm border border-rule bg-slab-raised px-4 py-3 text-center font-semibold text-bone underline-offset-4 hover:border-ember hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember" href="/host/style-guide">Style guide</Link>
 				</nav>
 			</Card>
 			<form action={signOut}>

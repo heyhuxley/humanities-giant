@@ -1,152 +1,131 @@
-# DESIGN.md: Who Wants to Be a Humanities Giant (v2)
+# DESIGN.md: Who Wants to Be a Humanities Giant (v3, "Ankara Stage")
 
-The visual, motion and sound direction. Used only for UI slices (SPEC.md section 11, slice 10). It never overrides
-SPEC.md or AGENTS.md. Where an installed skill disagrees with this file on palette, type or layout, this file wins;
-skills guide craft, not identity.
+The visual, motion and sound direction. Used only for UI slices. It never overrides SPEC.md or AGENTS.md. Where an installed skill disagrees with this file on palette, type, shape or layout, this file wins; skills guide craft, not identity.
 
-Everything here is original. No colours, shapes, logos, fonts or audio copied from any existing game show or fan clone.
+Everything here is original. We take the conventions of a quiz screen (a question bar above four answers, a countdown, a prize ladder, lifelines, an audience poll). We do not copy any existing show's shapes, logo, colours, fonts or audio. In particular: no elongated hexagon answer shapes, no horizontal connector lines through answers, no emblem with arced name text around a centre word, no gold swirl, no purple-blue stage. Reference screenshots are private notes, never attached to agent prompts and never committed.
 
-## 1. Identity: "The Colossus"
+## 1. Identity: "Ankara Stage"
 
-A dark hall at night with one giant statue lit from above. Scale, stone and ink. The humanities (English, Economics,
-Government, Literature) live in libraries, lecture halls and monuments, so the show feels like a monumental reading room
-that has been turned into a stage.
+A warm, saturated, Lagos-rooted stage. Deep forest green and ink, lit by saffron, with woven chevron and stripe bands as frames. A calm giant stands behind the room and breathes slowly. The question area stays plain and quiet so the words are always easy to read.
 
-- Feels like: a spotlight on carved stone, a printed page held up to a lamp, an oversized number looming over the
-  question.
-- Does not feel like: a casino, a neon quiz app, a school worksheet, or the original show's navy-and-gold stage.
+- Feels like: a lit stage in a green hall, woven cloth borders, a giant at rest.
+- Does not feel like: another dark-blue quiz show, a casino, a school worksheet.
+- Rule: pattern only on frames, bands and backgrounds, never behind text that must be read.
 
-Three signature moves, used consistently:
+## 2. Colour tokens (starting values: tune by eye, check contrast, then lock)
 
-1. **One spotlight.** A warm cone of light from the top centre falls on the question. Everything else sits in shadow.
-2. **The giant numeral.** The question number is set huge, low-contrast, behind the question text.
-3. **Slab answers.** Answer options are flat rectangular slabs with a square letter block on the left (A, B, C, D), not
-   hexagons or pills.
+Define as Tailwind theme tokens. No raw colour values in components.
 
-## 2. Colour tokens (starting values: tune by eye in the browser, then lock them)
+| Token | Value | Use |
+|---|---|---|
+| `ink` | `#0C1512` | Page background |
+| `forest` | `#0F3B2E` | Slabs, panels |
+| `forest-raised` | `#165240` | Hover, raised surfaces |
+| `rule` | `#2D6E58` | Borders, dividers |
+| `cream` | `#FBF3E4` | Main text, light surfaces |
+| `cream-muted` | `#B7C4B9` | Secondary text, labels |
+| `saffron` | `#F4B41A` | Brand accent, selected, current ladder row, focus |
+| `saffron-soft` | `#F7CE5B` | Money amounts, highlights |
+| `emerald` | `#2FBF71` | Correct only |
+| `terracotta` | `#D9593A` | Wrong and danger (including the last-5-seconds timer) only. Never decorative |
 
-Define once as Tailwind theme tokens. No raw hex values in components.
+Legacy aliases, kept until every screen has migrated, then removed in a cleanup slice: `slab` is `forest`, `slab-raised` is `forest-raised`, `bone` is `cream`, `bone-muted` is `cream-muted`, `ember` is `saffron`, `jade` is `emerald`, `rose` is `terracotta`, `brass` is `saffron-soft`.
 
-| Token         | Value     | Use                                                                |
-|---------------|-----------|--------------------------------------------------------------------|
-| `ink`         | `#12100E` | Page background (warm near-black)                                  |
-| `slab`        | `#1E1B18` | Panels, answer slabs                                               |
-| `slab-raised` | `#2A2622` | Hover, raised surfaces                                             |
-| `rule`        | `#3A352F` | Thin dividing lines                                                |
-| `bone`        | `#F2EBDD` | Main text                                                          |
-| `bone-muted`  | `#A39B8B` | Secondary text, labels                                             |
-| `ember`       | `#FF5A36` | Brand accent: selected, focus, the spotlight edge                  |
-| `jade`        | `#2FCB97` | Correct                                                            |
-| `rose`        | `#E5365D` | Wrong                                                              |
-| `brass`       | `#C9A15A` | Money amounts and milestones only (a muted brass, not bright gold) |
+- Text on saffron, emerald and terracotta fills is `ink`. Text on forest and ink is `cream`.
+- Check every pairing against WCAG AA (4.5:1 for body text, 3:1 for large text and UI borders) with a contrast checker before locking.
 
-- Ember is the selected state, and it is also the brand colour. Rose is only for "wrong" and is always paired with a
-  cross icon and the word "Wrong".
-- Check every text and background pairing against WCAG AA (4.5:1 for body text) with a contrast checker before locking
-  the tokens.
-- Subject labels (English, Economics, Government, Literature) are set in small caps text only, with no per-subject
-  colours.
+## 3. Type (smaller than v2 on purpose)
 
-## 3. Typography
+- Display (headlines, money, the countdown number, the join code): Bricolage Grotesque, tabular numerals for money.
+- Body and UI: Figtree.
+- Load both with next/font and give each a real fallback stack. Two typefaces at most.
 
-- **Display** (question number, headlines, money): a high-contrast serif with character. Starting choice: Fraunces
-  (variable). Used large, in caps for headlines, with tabular numbers for money.
-- **Body and UI** (options, labels, buttons): a clean grotesk. Starting choice: Instrument Sans.
-- Load both with `next/font` and give each a real fallback stack. Read the `next/font` page in the Next.js docs.
-- Money is always the display serif with tabular numerals and the naira sign.
-- Never more than two typefaces.
+| Role | Mobile | Desktop | Presenter (big screen) |
+|---|---|---|---|
+| Question text (body, semibold) | 18px | 22px | 36px |
+| Answer text | 15px | 17px | 26px |
+| Letter block | 14px | 15px | 22px |
+| Small caps labels | 11px | 12px | 16px |
+| Money amounts (display) | 14px | 15px | 22px |
+| Countdown number (display) | 26px | 32px | 56px |
+| Headings (display) | 20px | 24px | 36px |
+| Join code (display, the one big element) | 36px | 48px | 96px |
+| Body | 15px | 15px | 20px |
+| Form inputs | 16px minimum (prevents mobile zoom) | 16px | n/a |
 
-## 4. Texture and shape
+## 4. Shape language
 
-- A very subtle film grain over `ink` (low opacity, static, no animation).
-- Thin `rule` lines like book-page rules between sections.
-- Corners: nearly square (2px radius). Slabs have a 3px `ember` left edge when selected.
-- No gradients except the spotlight cone and a soft vignette.
+- **Stepped corners:** every slab, button and panel has a two-step notch on its left and right ends (like a stair), made with a clip-path polygon. Question bar: larger steps. Small controls: smaller steps. Steps are a fixed pixel size per component, not a percentage.
+- **Borders on clipped shapes:** a clip-path cuts off normal borders and outlines, so each slab is two stacked layers (an outer layer in `rule` or the state colour, an inner layer in the surface colour) clipped to the same polygon. The focus ring is a visible `saffron` outer layer, thicker than the resting border, never removed.
+- **Woven bands:** repeating chevron and stripe bands built from our own simple geometry, as inline SVG that uses token colours. Used on the top and bottom of the stage, around the emblem ring and as dividers. Never behind readable text.
+- **Texture:** a very subtle static film grain over `ink`. No gradients except the spotlight glow and a soft vignette.
 
-## 5. Layout per screen
+## 5. Components (presentational specs; hooks are listed in section 9)
 
-**Contestant and audience screen (mobile first, works at 360px):**
+- **QuestionBar:** a wide stepped bar in `forest`, `rule` border, centred question text, up to three lines. Sits as the lower third, above the answers.
+- **AnswerSlab:** 2x2 grid from md, stacked on mobile. A square letter block on the left (A to D) in `saffron` text on `ink` at rest. States: neutral; selected (saffron fill, ink text); locked (saffron outline, "Locked in"); correct (emerald fill, ✓ and "Correct"); wrong (terracotta fill, ✗ and "Wrong"); removed (muted, struck, "Removed"). Every state has an icon and text label, never colour alone. Minimum height 52px.
+- **CountdownRing:** an SVG ring with the number in the centre. Ring in `saffron`, turning `terracotta` and pulsing once per second in the last 5 seconds. The ring drains with stroke-dashoffset (a paint-only SVG property, with a 250ms linear transition inside the reduced-motion media block only).
+- **Ladder:** a vertical list from 15 down to 1, number left, amount right (`saffron-soft`, display font). The current row is a full `saffron` bar with `ink` text and a ▸ marker and aria-current. Milestones (5 and 10) are bolder with a small "Guaranteed" label. Passed rows are dimmed with a ✓. Compact on mobile (a drawer or a short list below the answers), full height on desktop and presenter.
+- **Lifelines:** a column on desktop and presenter (a row on mobile) of small stepped buttons with an original icon and a text label: 50:50, Phone a friend, Ask the audience, and Walk away. Used lifelines are struck through with the text "Used".
+- **AudiencePoll:** four vertical bars, A to D, with the percentage above each and the letter below. Bars scale with transform (scaleY from the bottom). Text is always visible. A "Not enough audience votes" state replaces the bars.
+- **Emblem:** a round seal in the colours above. A woven chevron ring, HUMANITIES GIANT once, and our own centre mark. Not the arced-name layout of any existing show.
+- **GiantBackdrop:** a decorative, aria-hidden, pointer-events-none image behind the play room content, with a legibility scrim between it and the content.
+- **Spotlight and numeral hooks stay:** the soft spotlight glow and a small "Q6 of 15" badge (not a giant numeral) keep their hooks so the motion system still finds them.
 
-- Top: subject label (small caps), the countdown as a thin bar that drains (not a circle), and the amount at stake in
-  brass.
-- Centre: the giant numeral behind the question text, inside the spotlight cone.
-- Below: four slabs stacked on mobile, 2 by 2 on wide screens, each with its letter block.
-- Lifelines: three buttons above the slabs, used ones struck through with the text "Used".
-- Ladder: a side panel on desktop, a collapsible drawer on mobile; milestones (Q5, Q10) in brass with "Guaranteed".
+## 6. Screens
 
-**Waiting room:** dark hall, one dim spotlight, the join code set huge in the display serif, names appearing one by one.
+**Player and presenter answering screen (mobile first, works at 360px):** header with subject label, countdown ring and amount at stake; below it the stage (the giant behind everything); lower third: QuestionBar and the 2x2 slabs; lifelines under the slabs on mobile, in a left column on wide screens; ladder in a drawer on mobile, a right column on wide screens.
 
-**Host screen:** plain and functional. Big buttons for Reveal, Next and End. No heavy animation.
+**Home:** the emblem very large and low-contrast behind the form, with a soft glow; the join form in a stepped card in the foreground.
 
-**Final result:** the winnings count up in the display serif; the last question and its correct slab are shown if the
-game ended with a reveal.
+**Waiting room and play room:** the giant behind the content, the join code very large, roster chips.
 
-## 6. Motion: two registers
+**Presenter view (a read-only big-screen route for the host, built in its own slice):** the answering layout at presenter type sizes, the join code and player count while waiting, no controls.
 
-**Register A: interface motion (agent-built, follows the installed animation skill):** short, purposeful, ease-out
-curves, transform and opacity only, press feedback on buttons, nothing that blocks the user. Respect
-`prefers-reduced-motion` everywhere by replacing movement with simple fades.
+**Host control screen:** plain and functional, with the same tokens, bigger buttons, no giant, no motion beyond the shared press feedback.
 
-**Register B: show moments (written by hand with GSAP, not delegated):**
+## 7. Motion (triggers and rules unchanged from v2; targets re-tuned in their own slice)
 
-| Moment           | Behaviour                                                                                                                                                                                         |
-|------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Question appears | Spotlight eases in, the giant numeral fades up, the question block (all its text at once) fades in and rises 8px, starting when the numeral begins and finishing within 900ms. No text splitting. |
-| Slab selected    | Letter block fills `ember`, soft pulse on the edge                                                                                                                                                |
-| Lock in          | A brief hold: the other slabs dim, the spotlight tightens                                                                                                                                         |
-| Suspense         | The host controls the pause. The UI holds still and a low tone sustains                                                                                                                           |
-| Correct          | The slab flashes, turns `jade`, the ladder steps up, money counts up in brass                                                                                                                     |
-| Wrong            | The picked slab turns `rose`, the correct one lights `jade`                                                                                                                                       |
-| 50:50            | The two removed slabs slide down 12px into their muted 'Removed' look over 350ms                                                                                                                  |
-| Countdown        | The bar drains; the last 5 seconds pulse `rose` with a tick                                                                                                                                       |
-| Final result     | Winnings count up; the headline reveals line by line                                                                                                                                              |
+All motion rules in the earlier motion sections still apply: motion never delays or gates game state; CSS owns every end state; transform, opacity, colour and SVG stroke properties only; no text splitting; reduced motion honoured; nothing flashes more than 3 times per second; animate only on real state changes.
 
-## 7. Sound (original or royalty-free only)
+- **Breathing giant:** one slow loop (about 8 seconds), `transform: scale` from 1 to 1.025 with `transform-origin` at the bottom centre, plus a soft glow opacity swell. Defined only inside the `prefers-reduced-motion: no-preference` block. Off when the page is hidden. Off entirely when the player has Save-Data enabled or the image failed to load.
+- **Question enter, lock-in, reveal, ladder step, 50:50, lifeline results, final result:** same events and timings budget as v2; the exact choreography is retuned to the new shapes in the motion slice.
 
-| Moment          | Sound                         |
-|-----------------|-------------------------------|
-| Waiting room    | Low ambient hall tone, looped |
-| Question shown  | A looping bed that plays until the contestant locks in           |
-| Final 5 seconds | Soft ticking                  |
-| Lock in         | A tense looping bed that plays from lock-in until the reveal                 |
-| Correct         | Bright rising sting           |
-| Wrong           | Low drop                      |
-| Milestone       | Longer celebratory sting      |
+## 8. Sound
 
-- Silent until the user's first tap (browsers block autoplay). A mute toggle on every screen, remembered per device.
-- `public/audio/CREDITS.md` lists the source and licence of every file.
-- Cues are synthesized with the Web Audio API by default. A real audio file at public/audio/<cue>.mp3 replaces its cue
-  when present. The waiting-room ambient loop is deferred.
+Unchanged (original or royalty-free only, silent until the first tap, a mute toggle).
 
-## 8. Accessibility (non-negotiable)
+## 9. Hooks and contracts that must survive the redesign
 
-- Meaning is never carried by colour alone: correct, wrong, selected, removed and used always have an icon and text.
-- Visible focus rings in `ember`. Tap targets at least 44px.
-- Contrast AA or better on every pairing.
-- `prefers-reduced-motion` honoured, sound off by default, and nothing flashes more than 3 times per second.
+The hook contract test, form contract tests and boundary tests are the safety net. Keep emitting: `data-slab` and `data-state` on every slab; `data-stage` values `spotlight`, `numeral`, `question`, `amount`, `countdown-bar`, `final-result`, `final-line`, `final-amount`, `lifeline-result`; `data-ladder-row`; `data-bar` and `data-lifeline` on lifeline results; `data-countup` and its overlay element; `data-seconds-left` and `data-urgent` on the countdown element; `data-phase` on the stage root. New hooks added by this redesign: `data-stage="giant"` and `data-stage="emblem"`.
 
-## 9. Rules for UI slices
+## 10. Accessibility (non-negotiable)
 
-- A UI slice may touch presentation files only. Never game logic, server actions, migrations or the safe public-state
-  reader.
-- Colours, fonts and spacing come from the theme tokens, never raw values.
-- Components render state; they never decide game rules, and they never receive more data than they show (no answer, no
-  hint truth, no vote rows).
+- Meaning is never carried by colour alone: correct, wrong, selected, locked, removed, used and the current ladder row always have an icon and text.
+- Visible focus rings in `saffron`. Tap targets at least 44px.
+- Contrast AA or better on every pairing, including on top of the giant backdrop (use the scrim).
+- Reduced motion honoured, sound off by default, no more than 3 flashes per second.
+- Decorative images and pattern bands are aria-hidden.
+
+## 11. Rules for UI slices
+
+- A UI slice touches presentation files only. Never game logic, server actions, migrations or the safe public-state reader.
+- Colours, fonts and spacing come from theme tokens. Raw colour values are allowed only in the token definitions.
+- Components render state and never receive more data than they show (no answer, no hint truth, no vote rows). The identifier correctIndex must not appear in any new presentational component.
 - If a skill's instructions conflict with AGENTS.md, SPEC.md or this file, follow those and report the conflict.
 
-## 10. Reference screenshots
+## 12. Art assets
 
-Add your own in `design-reference/` and list them with a one-line note on what to take from each (layout, timing,
-lighting). They are for layout and timing only.
+| File | Use | Rules |
+|---|---|---|
+| `public/art/emblem.svg` | Home background and brand mark | Under 60 KB. Original. No external references |
+| `public/art/giant.svg` or `.webp` | Play room background | Under 250 KB. Transparent background. Legible as a 20% opacity silhouette |
 
-- `question-screen.png`:
-- `reveal-answer.png`:
-- `show-vibe.png`:
-- `total-prize.png`:
-- `answer-reveal.png`:
-- `selected-answer.png`:
-- `prize-ladder.png`:
-- `full-round.png`:
-- `question.png`:
-- `entry.png`:
-- `detailed-question-screen.png`:
+- SVGs must contain no script elements, no foreignObject, no event handler attributes and no external links. A test enforces this.
+- Record the source and licence of anything not drawn in-house in `public/art/CREDITS.md`.
+- Patterns are original geometry. Do not trace real textile designs.
+- The art loads after the page is usable and is optional: with the image missing or Save-Data on, every screen is complete on plain token backgrounds.
+
+## 13. Private references (not committed, not attached to prompts)
+
+The six reference screenshots (kept outside the repo) were used for layout and hierarchy only: the lower-third question bar above a 2x2 answer grid; a circular countdown with the number inside; a 15-row ladder with a highlighted current row and distinguished milestones; a compact lifelines panel; selected, correct and wrong states shown by fill changes; and the entry screen's centred emblem on a soft glow. We take the arrangement and hierarchy. We do not take the shapes, colours, logo or lighting.

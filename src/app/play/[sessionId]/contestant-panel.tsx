@@ -4,12 +4,14 @@ import { useActionState, useEffect, useState } from 'react';
 import type { Option } from '../../../game/types';
 import { LifelineResults } from '../../../components/lifeline-results';
 import { AnswerSlab } from '../../../components/stage/answer-slab';
-import { GiantNumeral } from '../../../components/stage/giant-numeral';
+import { QuestionBar } from '../../../components/stage/question-bar';
+import { LifelineButton } from '../../../components/stage/lifeline-button';
+import { Button } from '../../../components/stage/button';
 import { Spotlight } from '../../../components/stage/spotlight';
-import { formatNaira } from '../../../lib/sessions/ladder-view';
 import { optionAvailability } from '../../../lib/sessions/lifeline-view';
 import type { PublicLifelines } from '../../../lib/sessions/read-public-state';
 import { describeResult, optionStates } from '../../../lib/sessions/reveal-view';
+import { formatNaira } from '../../../lib/sessions/ladder-view';
 
 type PlayerActionState = { error: string | null };
 type LifelineName = 'fifty_fifty' | 'phone' | 'audience';
@@ -56,8 +58,6 @@ const LIFELINE_CHOICES: readonly LifelineChoice[] = [
 export function ContestantPanel({
   sessionId,
   position,
-  amountAtStake,
-  previousAmount = 0,
   question,
   lockedAnswer,
   correctIndex,
@@ -138,152 +138,60 @@ export function ContestantPanel({
     : null;
 
   return (
-    <section className="space-y-5">
-      {status !== 'question_active' && status !== 'locked' &&
-      position !== null && amountAtStake !== null ? (
-        <p
-          data-stage="amount"
-          data-amount={amountAtStake}
-          data-amount-prev={previousAmount}
-          className="font-display text-brass"
-        >
-          Question {position} <span aria-hidden="true">|</span>{' '}
-          <span data-countup="root" className="tabular-nums">
-            <span>{formatNaira(amountAtStake)}</span>
-            <span aria-hidden="true" data-countup-overlay></span>
-          </span>
-        </p>
-      ) : null}
-      <div className="relative overflow-hidden border-y border-rule py-8 sm:py-10">
-        <Spotlight>
-          <div className="relative mx-auto max-w-3xl px-3 text-center">
-            <GiantNumeral value={position ?? 0} />
-            <h2 data-stage="question" className="relative font-display text-lg font-semibold leading-snug text-bone text-pretty sm:text-xl">
-              {question.text}
-            </h2>
-          </div>
-        </Spotlight>
-      </div>
-      <LifelineResults lifelines={lifelines} />
-      {selectedLifeline === null ? (
-        <div className="grid grid-cols-3 gap-2">
-          {LIFELINE_CHOICES.map((choice) => {
-            const used = lifelines[
-              choice.name === 'fifty_fifty' ? 'fiftyFifty' : choice.name
-            ].used;
-            const lifelineDisabled = used ||
-              !effectiveOpen ||
-              lockedAnswer !== null ||
-              pending ||
-              lifelinePending;
-            return (
-              <button
-                key={choice.name}
-                type="button"
-                disabled={lifelineDisabled}
-                aria-disabled={lifelineDisabled}
-                onClick={() => setSelectedLifeline(choice)}
-                className="press min-h-11 rounded-sm border border-rule bg-slab px-2 py-2 font-semibold text-bone hover:bg-slab-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {choice.label}
-                {used ? (
-                  <span className="ml-1 inline-flex items-center gap-1">
-                    <span aria-hidden="true">✗</span>
-                    <span>Used</span>
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <div
-          role="alert"
-          className="space-y-2 rounded-sm border border-rule bg-slab p-3"
-        >
-          <p>Use {selectedLifeline.label}?</p>
-          <form action={lifelineFormAction} className="flex gap-2">
-            <input type="hidden" name="sessionId" value={sessionId} />
-            <input type="hidden" name="lifeline" value={selectedLifeline.name} />
-            <button
-              type="submit"
-              disabled={
-                pending ||
-                lifelinePending ||
-                !effectiveOpen ||
-                lockedAnswer !== null
-              }
-              className="press min-h-11 flex-1 rounded-sm border border-ember bg-ember px-4 py-3 font-semibold text-ink hover:bg-ember/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              Confirm
-            </button>
-            <button
-              type="button"
-              disabled={lifelinePending}
-              onClick={() => setSelectedLifeline(null)}
-              className="press min-h-11 flex-1 rounded-sm border border-rule bg-slab px-4 py-3 font-semibold text-bone hover:bg-slab-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              Cancel
-            </button>
-          </form>
-        </div>
-      )}
-      {lifelineActionState.error ? (
-        <p role="alert" className="text-rose">{lifelineActionState.error}</p>
-      ) : null}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+    <section className="grid grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)]">
+      <div className="md:col-start-2 md:row-start-1"><Spotlight><QuestionBar text={question.text} badge={position === null ? undefined : `Q${position} of 15`} /></Spotlight></div>
+      <div className="grid grid-cols-1 gap-3 md:col-start-2 md:row-start-2 md:grid-cols-2">
         {question.options.map((option, index) => {
           const optionIndex = index as Option;
           const selected = tentative === optionIndex;
           const optionState = states[optionIndex];
           const available = availableOptions[optionIndex];
-          const removedLabelApplies =
-            !available &&
-            optionState.state !== 'correct' &&
-            optionState.state !== 'wrong';
+          const removedLabelApplies = !available && optionState.state !== 'correct' && optionState.state !== 'wrong';
           const slabState = optionState.state === 'correct' || optionState.state === 'wrong' || optionState.state === 'locked'
-            ? optionState.state
-            : removedLabelApplies
-              ? 'removed'
-              : selected
-                ? 'selected'
-                : 'neutral';
-          return (
-            <AnswerSlab
-              key={optionIndex}
-              letter={OPTION_LABELS[optionIndex]}
-              text={option}
-              state={slabState}
-              icon={slabState === 'selected' ? '●' : slabState === 'removed' ? '✗' : optionState.icon || undefined}
-              label={slabState === 'selected' ? 'Selected' : slabState === 'removed' ? 'Removed' : optionState.label || undefined}
-              ariaPressed={selected}
-              type="button"
-              disabled={disabled || !available}
-              onClick={() => {
-                setTentative(optionIndex);
-                setConfirming(false);
-              }}
-            />
-          );
+            ? optionState.state : removedLabelApplies ? 'removed' : selected ? 'selected' : 'neutral';
+          return <AnswerSlab key={optionIndex} letter={OPTION_LABELS[optionIndex]} text={option} state={slabState}
+            icon={slabState === 'selected' ? '●' : slabState === 'removed' ? '✗' : optionState.icon || undefined}
+            label={slabState === 'selected' ? 'Selected' : slabState === 'removed' ? 'Removed' : optionState.label || undefined}
+            ariaPressed={selected} type="button" disabled={disabled || !available} onClick={() => { setTentative(optionIndex); setConfirming(false); }} />;
         })}
       </div>
-
+      <div className="grid grid-cols-2 content-start gap-2 md:col-start-1 md:row-span-2 md:row-start-1 md:grid-cols-1">
+      {selectedLifeline === null ? (
+        <div className="col-span-2 grid grid-cols-2 gap-2 md:col-span-1 md:grid-cols-1">
+          {LIFELINE_CHOICES.map((choice) => {
+            const used = lifelines[choice.name === 'fifty_fifty' ? 'fiftyFifty' : choice.name].used;
+            const lifelineDisabled = used || !effectiveOpen || lockedAnswer !== null || pending || lifelinePending;
+            return <LifelineButton key={choice.name} kind={choice.name} label={choice.label} used={used} disabled={lifelineDisabled} onClick={() => setSelectedLifeline(choice)} />;
+          })}
+        </div>
+      ) : (
+        <div role="alert" className="col-span-2 space-y-2 border border-rule bg-forest p-3 md:col-span-1">
+          <p>Use {selectedLifeline.label}?</p>
+          <form action={lifelineFormAction} className="flex flex-wrap gap-2">
+            <input type="hidden" name="sessionId" value={sessionId} /><input type="hidden" name="lifeline" value={selectedLifeline.name} />
+            <Button type="submit" disabled={pending || lifelinePending || !effectiveOpen || lockedAnswer !== null}>Confirm</Button>
+            <Button type="button" variant="secondary" disabled={lifelinePending} onClick={() => setSelectedLifeline(null)}>Cancel</Button>
+          </form>
+        </div>
+      )}
+      <div className="col-span-2 md:col-span-1"><LifelineResults lifelines={lifelines} /></div>
+      </div>
+      {lifelineActionState.error ? (
+        <p role="alert" className="col-span-full text-rose">
+          {lifelineActionState.error}
+        </p>
+      ) : null}
       {status === 'locked' ? (
-        <p>Waiting for the host to reveal</p>
+        <p className="col-span-full">Waiting for the host to reveal</p>
       ) : status === 'revealed' ? (
-        <div className="space-y-2">
+        <div className="space-y-2 md:col-start-1">
           <p>Waiting for the host to continue</p>
           {walkAwayAmount !== null ? (
             <div className="space-y-2">
               {!walkAwayConfirming ? (
-                <button
-                  type="button"
-                  disabled={walkAwayPending}
-                  onClick={() => setWalkAwayConfirming(true)}
-                  className="press min-h-11 w-full rounded-sm border border-rule bg-slab px-4 py-3 text-left font-semibold text-bone hover:bg-slab-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-60"
-                >
+                <Button type="button" variant="secondary" disabled={walkAwayPending} onClick={() => setWalkAwayConfirming(true)} className="w-full text-left">
                   Walk away with {formatNaira(walkAwayAmount)}
-                </button>
+                </Button>
               ) : (
                 <div role="alert" className="space-y-2 rounded-sm border border-rule bg-slab p-3">
                   <p>
@@ -291,21 +199,12 @@ export function ContestantPanel({
                   </p>
                   <form action={walkAwayFormAction} className="flex gap-2">
                     <input type="hidden" name="sessionId" value={sessionId} />
-                    <button
-                      type="submit"
-                      disabled={walkAwayPending}
-                      className="press min-h-11 flex-1 rounded-sm border border-ember bg-ember px-4 py-3 font-semibold text-ink hover:bg-ember/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-60"
-                    >
+                    <Button type="submit" disabled={walkAwayPending}>
                       Confirm
-                    </button>
-                    <button
-                      type="button"
-                      disabled={walkAwayPending}
-                      onClick={() => setWalkAwayConfirming(false)}
-                      className="press min-h-11 flex-1 rounded-sm border border-rule bg-slab px-4 py-3 font-semibold text-bone hover:bg-slab-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-60"
-                    >
+                    </Button>
+                    <Button type="button" variant="secondary" disabled={walkAwayPending} onClick={() => setWalkAwayConfirming(false)}>
                       Cancel
-                    </button>
+                    </Button>
                   </form>
                 </div>
               )}

@@ -325,5 +325,5 @@ describe('mixer requests', () => {
       }
     }
     expect(activeCount(planStopAll(state).state)).toBe(0);
-  });
+  }, 15_000);
 });

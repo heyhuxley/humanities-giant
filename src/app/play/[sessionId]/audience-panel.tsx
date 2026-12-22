@@ -4,9 +4,8 @@ import { useActionState, useEffect, useState } from 'react';
 import type { Option } from '../../../game/types';
 import { LifelineResults } from '../../../components/lifeline-results';
 import { AnswerSlab } from '../../../components/stage/answer-slab';
-import { GiantNumeral } from '../../../components/stage/giant-numeral';
+import { QuestionBar } from '../../../components/stage/question-bar';
 import { Spotlight } from '../../../components/stage/spotlight';
-import { formatNaira } from '../../../lib/sessions/ladder-view';
 import { optionAvailability } from '../../../lib/sessions/lifeline-view';
 import type { PublicLifelines } from '../../../lib/sessions/read-public-state';
 import { describeResult, optionStates } from '../../../lib/sessions/reveal-view';
@@ -36,8 +35,6 @@ const OPTION_LABELS = ['A', 'B', 'C', 'D'] as const;
 export function AudiencePanel({
   sessionId,
   position,
-  amountAtStake,
-  previousAmount = 0,
   question,
   lockedAnswer,
   correctIndex,
@@ -76,32 +73,7 @@ export function AudiencePanel({
 
   return (
     <section className="space-y-5">
-      {status !== 'question_active' && status !== 'locked' &&
-      position !== null && amountAtStake !== null ? (
-        <p
-          data-stage="amount"
-          data-amount={amountAtStake}
-          data-amount-prev={previousAmount}
-          className="font-display text-brass"
-        >
-          Question {position} <span aria-hidden="true">|</span>{' '}
-          <span data-countup="root" className="tabular-nums">
-            <span>{formatNaira(amountAtStake)}</span>
-            <span aria-hidden="true" data-countup-overlay></span>
-          </span>
-        </p>
-      ) : null}
-      <div className="relative overflow-hidden border-y border-rule py-8 sm:py-10">
-        <Spotlight>
-          <div className="relative mx-auto max-w-3xl px-3 text-center">
-            <GiantNumeral value={position ?? 0} />
-            <h2 data-stage="question" className="relative font-display text-lg font-semibold leading-snug text-bone text-pretty sm:text-xl">
-              {question.text}
-            </h2>
-          </div>
-        </Spotlight>
-      </div>
-      <LifelineResults lifelines={lifelines} />
+      <Spotlight><QuestionBar text={question.text} badge={position === null ? undefined : `Q${position} of 15`} /></Spotlight>
       <form action={formAction} className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <input type="hidden" name="sessionId" value={sessionId} />
         {question.options.map((option, index) => {
@@ -138,6 +110,7 @@ export function AudiencePanel({
           );
         })}
       </form>
+      <LifelineResults lifelines={lifelines} />
       {status === 'locked' ? (
         <p>Waiting for the host to reveal</p>
       ) : !finalized && !effectiveOpen ? (

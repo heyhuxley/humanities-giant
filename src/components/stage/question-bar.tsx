@@ -1,0 +1,3 @@
+type Props = Readonly<{ text: string; subject?: string; badge?: string }>;
+// Implements DESIGN.md sections 4, 5 and 9.
+export function QuestionBar({ text, subject, badge }: Props) { return <section className="stage-step bg-rule p-[3px] text-center"><div className="stage-step relative bg-forest px-5 py-5 sm:px-8"><div className="mb-2 flex items-center justify-between gap-3 text-[11px] font-semibold uppercase tracking-[.14em] text-cream-muted">{subject ? <span>{subject}</span> : <span />}{badge ? <span data-stage="numeral" className="text-saffron-soft">{badge}</span> : null}</div><p data-stage="question" className="mx-auto line-clamp-3 max-w-4xl text-[18px] font-semibold leading-snug text-cream sm:text-[22px]">{text}</p></div></section>; }

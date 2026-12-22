@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" role="img" aria-label="Humanities Giant placeholder silhouette">
+  <path d="M70 790V340a230 230 0 0 1 460 0v450z" fill="#0F3B2E" opacity=".7"/>
+  <circle cx="300" cy="235" r="88" fill="#F7CE5B" opacity=".75"/>
+  <rect x="182" y="326" width="236" height="300" rx="110" fill="#0F3B2E"/>
+  <rect x="122" y="356" width="78" height="300" rx="39" fill="#165240"/>
+  <rect x="400" y="356" width="78" height="300" rx="39" fill="#165240"/>
+  <rect x="206" y="585" width="80" height="210" rx="40" fill="#165240"/>
+  <rect x="314" y="585" width="80" height="210" rx="40" fill="#165240"/>
+</svg>
