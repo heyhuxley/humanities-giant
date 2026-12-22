@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Humanities Giant emblem placeholder">
-  <circle cx="128" cy="128" r="118" fill="#0F3B2E"/>
-  <circle cx="128" cy="128" r="106" fill="none" stroke="#F4B41A" stroke-width="8"/>
-  <circle cx="128" cy="128" r="94" fill="#0C1512" stroke="#2D6E58" stroke-width="4"/>
-  <path d="M34 128 54 108 74 128 94 108 114 128 134 108 154 128 174 108 194 128 214 108" fill="none" stroke="#F7CE5B" stroke-width="10" stroke-linejoin="miter"/>
-  <path d="M34 128 54 148 74 128 94 148 114 128 134 148 154 128 174 148 194 128 214 148" fill="none" stroke="#2D6E58" stroke-width="8" stroke-linejoin="miter"/>
-  <path d="M92 82v92M92 82h14c22 0 22 30 0 30H92M92 112h18c24 0 24 34 0 34H92" fill="none" stroke="#FBF3E4" stroke-width="12" stroke-linecap="square" stroke-linejoin="miter"/>
-  <path d="M154 82v92M154 82l24 46-24 46M178 128h24" fill="none" stroke="#FBF3E4" stroke-width="12" stroke-linecap="square" stroke-linejoin="miter"/>
-</svg>

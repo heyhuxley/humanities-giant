@@ -12,30 +12,23 @@ type Props = Readonly<{
   value?: string | number;
 }>;
 
+function stateStyle(state: Props['state']): string {
+  if (state === 'neutral') return 'border-rule bg-slab text-bone hover:bg-slab-raised';
+  if (state === 'selected') return 'border-rule border-l-[3px] border-l-ember bg-slab-raised text-bone';
+  if (state === 'locked') return 'border-ember bg-slab text-bone';
+  if (state === 'correct') return 'border-jade bg-jade/15 text-bone';
+  if (state === 'wrong') return 'border-rose bg-rose/15 text-bone';
+  return 'border-rule bg-slab text-bone-muted opacity-60';
+}
+
 function letterStyle(state: Props['state']): string {
-  if (state === 'neutral') return 'bg-ink text-saffron';
-  if (state === 'selected' || state === 'locked') return 'bg-saffron text-ink';
-  if (state === 'correct') return 'bg-emerald text-ink';
-  if (state === 'wrong') return 'bg-terracotta text-ink';
-  return 'bg-forest-raised text-cream-muted';
+  if (state === 'neutral') return 'bg-slab-raised text-bone-muted';
+  if (state === 'selected' || state === 'locked') return 'bg-ember text-ink';
+  if (state === 'correct') return 'bg-jade text-ink';
+  if (state === 'wrong') return 'bg-rose text-bone';
+  return 'bg-slab-raised text-bone-muted';
 }
 
-function outerStyle(state: Props['state']): string {
-  if (state === 'selected' || state === 'locked') return 'bg-saffron';
-  if (state === 'correct') return 'bg-emerald';
-  if (state === 'wrong') return 'bg-terracotta';
-  return 'bg-rule';
-}
-
-function innerStyle(state: Props['state']): string {
-  if (state === 'selected') return 'bg-saffron';
-  if (state === 'correct') return 'bg-emerald';
-  if (state === 'wrong') return 'bg-terracotta';
-  if (state === 'removed') return 'bg-forest text-cream-muted';
-  return 'bg-forest';
-}
-
-// DESIGN.md section 5: AnswerSlab state and shape treatment.
 export function AnswerSlab({
   letter,
   text,
@@ -49,22 +42,6 @@ export function AnswerSlab({
   name,
   value,
 }: Props) {
-  const stateDetails: Partial<Record<Props['state'], { icon: string; label: string }>> = {
-    selected: { icon: '●', label: 'Selected' },
-    locked: { icon: '◆', label: 'Locked in' },
-    correct: { icon: '✓', label: 'Correct' },
-    wrong: { icon: '✗', label: 'Wrong' },
-    removed: { icon: '—', label: 'Removed' },
-  };
-  const details = stateDetails[state];
-  const shownIcon = icon ?? details?.icon;
-  const shownLabel = label ?? details?.label;
-  const textClass = state === 'removed'
-    ? 'line-through text-cream-muted'
-    : state === 'selected' || state === 'locked' || state === 'correct' || state === 'wrong'
-      ? 'text-ink'
-      : 'text-cream';
-
   return (
     <button
       type={type}
@@ -75,22 +52,19 @@ export function AnswerSlab({
       aria-pressed={ariaPressed}
       data-slab={letter}
       data-state={state}
-      className="group press relative isolate flex min-h-[52px] w-full items-stretch text-left font-body text-[15px] leading-snug focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70 sm:min-h-[56px] sm:text-[17px] xl:text-[26px]"
+      className={`press relative flex min-h-14 w-full items-stretch overflow-hidden rounded-sm border text-left text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:opacity-70 ${stateStyle(state)}`}
     >
-      <span aria-hidden="true" className="stepped-slab absolute -inset-1 z-0 hidden bg-saffron group-focus-visible:block" />
-      <span aria-hidden="true" className={`stepped-slab absolute inset-0 z-10 ${outerStyle(state)} transition-colors duration-[120ms]`} />
-      <span aria-hidden="true" className={`stepped-slab absolute inset-[3px] z-20 ${innerStyle(state)} transition-colors duration-[120ms]`} />
-      <span className={`relative z-30 flex min-h-[52px] w-[52px] shrink-0 items-center justify-center self-stretch font-display text-[14px] font-semibold sm:w-[56px] sm:text-[15px] xl:text-[22px] ${letterStyle(state)}`}>
+      <span className={`flex min-h-14 w-14 shrink-0 items-center justify-center font-display text-xl ${letterStyle(state)}`}>
         {letter}
       </span>
-      <span className={`relative z-30 flex min-w-0 flex-1 items-center justify-between gap-3 px-3 py-3 sm:px-4 ${textClass}`}>
-        <span className="wrap-break-word">
+      <span className="flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3">
+        <span className={state === 'removed' ? 'wrap-break-word line-through' : 'wrap-break-word'}>
           {text}
         </span>
-        {shownIcon || shownLabel ? (
-          <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] sm:text-[12px] xl:text-[16px]">
-            {shownIcon ? <span aria-hidden="true">{shownIcon}</span> : null}
-            {shownLabel ? <span>{shownLabel}</span> : null}
+        {icon || label ? (
+          <span className="flex shrink-0 items-center gap-2 font-semibold">
+            {icon ? <span aria-hidden="true">{icon}</span> : null}
+            {label ? <span>{label}</span> : null}
           </span>
         ) : null}
       </span>
