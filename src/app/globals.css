@@ -34,6 +34,7 @@ body { min-height: 100%; background: var(--color-ink); color: var(--color-cream)
   .press { transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease, opacity 120ms ease, transform 80ms ease; }
   .press:active:not(:disabled) { transform: scale(.98); }
   [data-slab] { transition: background-color 120ms ease, color 120ms ease; }
+  [data-bar] { transform-origin: center bottom; }
   [data-countdown-ring] circle { transition: stroke-dashoffset 250ms linear; }
   [data-stage="giant"]:not([data-hidden="true"]) img { animation: giant-breathe 8s ease-in-out infinite alternate; transform-origin: 50% 100%; }
   [data-giant-glow] { animation: giant-glow 8s ease-in-out infinite alternate; }

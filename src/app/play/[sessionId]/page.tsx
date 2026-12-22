@@ -6,6 +6,7 @@ import {optionAvailability} from '../../../lib/sessions/lifeline-view';
 import {optionStates} from '../../../lib/sessions/reveal-view';
 import {LiveSessionRefresh} from '../../../components/live-session-refresh';
 import {Card} from '../../../components/stage/card';
+import {GiantBackdrop} from '../../../components/stage/giant-backdrop';
 import {Spotlight} from '../../../components/stage/spotlight';
 import {StageMotion} from '../../../components/motion/stage-motion';
 import {SoundController} from '../../../components/sound/sound-controller';
@@ -256,6 +257,8 @@ export default async function PlayPage({
 	) : null;
 	
 	return (
+		<div className="relative isolate min-h-screen">
+			<GiantBackdrop />
 		<StageMotion
 			snapshot={motionSnapshot}
 			milestone={milestone}
@@ -270,7 +273,7 @@ export default async function PlayPage({
 			>
 				<header className="flex flex-wrap items-end justify-between gap-3 border-b border-rule pb-4">
 					<h1 className={isAnsweringView
-						? 'font-display text-3xl font-semibold text-bone text-pretty'
+						? 'font-display text-xl font-semibold text-bone text-pretty sm:text-2xl'
 						: 'font-display text-3xl font-semibold text-bone text-pretty sm:text-4xl'}>
 						Who Wants to Be a Humanities Giant
 					</h1>
@@ -376,13 +379,18 @@ export default async function PlayPage({
 					<section className={isAnsweringView ? 'space-y-6' : 'space-y-3'}>
 						<h2 className="text-lg font-semibold">Status: {statusLabel(publicState.status)}</h2>
 						{isAnsweringView ? (
-							<div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+			<div className="grid min-w-0 items-start gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
 								<div className="min-w-0 space-y-5">
 									<header
 										className="grid gap-3 border-y border-rule bg-slab px-4 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,1.5fr)_auto] sm:items-center">
 										{publicState.position !== null ? (
-											<p className="font-body text-sm font-semibold uppercase tracking-widest text-bone-muted">
+											<p className="font-body text-[11px] font-semibold uppercase tracking-widest text-cream-muted md:text-xs">
 												Question {publicState.position}
+											</p>
+										) : null}
+										{publicState.amountAtStake !== null ? (
+											<p data-stage="amount" data-amount={publicState.amountAtStake} data-amount-prev={amountAtPosition((publicState.position ?? 0) - 1)} className="font-display text-sm font-semibold tabular-nums text-saffron-soft">
+												<span data-countup="root"><span aria-hidden="true" className="sr-only">|</span><span>{formatNaira(publicState.amountAtStake)}</span><span aria-hidden="true" data-countup-overlay /></span>
 											</p>
 										) : null}
 										{currentQuestion ? (
@@ -393,11 +401,6 @@ export default async function PlayPage({
 												sessionId={sessionId}
 												knockAction={knockAction}
 											/>
-										) : null}
-										{publicState.amountAtStake !== null ? (
-											<p className="font-display text-xl font-semibold tabular-nums text-brass">
-												{formatNaira(publicState.amountAtStake)}
-											</p>
 										) : null}
 									</header>
 									{publicState.status === 'finished' ? finalResult : playerPanel}
@@ -455,5 +458,6 @@ export default async function PlayPage({
 			</main>
 			<SoundController />
 		</StageMotion>
+		</div>
 	);
 }

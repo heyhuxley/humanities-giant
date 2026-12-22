@@ -156,7 +156,7 @@ describe('motion steps', () => {
     ]);
     expect(fiftyFiftySteps()[0]?.from).toEqual({ y: -12 });
     expect(phoneResultSteps()[0]?.from).toEqual({ opacity: 0 });
-    expect(audienceResultSteps()[1]?.from).toEqual({ scaleX: 0 });
+    expect(audienceResultSteps()[1]?.from).toEqual({ scaleY: 0 });
   });
 
   it('returns fresh objects for every new reveal and result step list', () => {

@@ -2030,4 +2030,29 @@ describe('session import boundaries', () => {
     expect(knock.indexOf('guardUser')).toBeGreaterThan(knock.indexOf('getVerifiedUserId'));
     expect(knock.indexOf('guardUser')).toBeLessThan(knock.indexOf('parseKnockForm'));
   });
+
+  it('keeps stage components away from server modules and limits play page imports', () => {
+    const stageFiles = files.filter((file) => file.path.startsWith('src/components/stage/') && !/\.test\.tsx?$/.test(file.path));
+    for (const file of stageFiles) {
+      for (const specifier of extractImports(file.source)) {
+        const resolved = resolveSpecifier(specifier, file.path);
+        expect(resolved, `${file.path}: ${specifier}`).not.toMatch(/^src\/lib\/(?:supabase|auth)(?:\/|$)/);
+        expect(resolved, `${file.path}: ${specifier}`).not.toMatch(/src\/lib\/sessions\/(?:run-session-event|.*runner)/);
+        expect(specifier.split('/').at(-1), `${file.path}: ${specifier}`).not.toBe('actions');
+      }
+    }
+
+    const playPage = files.find((file) => file.path === 'src/app/play/[sessionId]/page.tsx');
+    expect(playPage).toBeDefined();
+    const allowed = new Set([
+      'next/navigation', '../../../lib/sessions/read-public-state', '../../../lib/sessions/ladder-view',
+      '../../../lib/supabase/server', '../../../lib/sessions/lifeline-view', '../../../lib/sessions/reveal-view',
+      '../../../components/live-session-refresh', '../../../components/stage/card', '../../../components/stage/spotlight',
+      '../../../components/stage/giant-backdrop', '../../../components/motion/stage-motion',
+      '../../../components/sound/sound-controller', '../../../components/motion/motion-plan',
+      '../../../components/countdown-timer', '../../../components/final-result', '../../../components/money-ladder',
+      './contestant-panel', './audience-panel', './actions', '../../knock/actions',
+    ]);
+    expect(extractImports(playPage?.source ?? '').filter((specifier) => !allowed.has(specifier))).toEqual([]);
+  });
 });

@@ -217,7 +217,7 @@ export function audienceResultSteps(): MotionStep[] {
     },
     {
       target: 'bars',
-      from: { scaleX: 0 },
+      from: { scaleY: 0 },
       durationMs: MOTION_TIMINGS.barGrow,
       delayMs: motionNoDelay,
       staggerMs: MOTION_TIMINGS.barStagger,
