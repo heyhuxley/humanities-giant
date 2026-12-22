@@ -1,0 +1,3 @@
+import { describe, expect, it } from 'vitest';
+import { contrastRatio } from './contrast';
+describe('contrastRatio', () => { it('returns published known ratios and is order independent', () => { expect(contrastRatio('#000000', '#FFFFFF')).toBe(21); expect(contrastRatio('#ABCDEF', '#ABCDEF')).toBe(1); expect(contrastRatio('#767676', '#FFFFFF')).toBeCloseTo(4.54, 1); expect(contrastRatio('#FFFFFF', '#767676')).toBe(contrastRatio('#767676', '#FFFFFF')); }); it('rejects malformed hex', () => { expect(() => contrastRatio('red', '#000')).toThrow(); expect(() => contrastRatio('#12345', '#000')).toThrow(); }); });

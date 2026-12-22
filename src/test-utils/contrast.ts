@@ -1,0 +1,4 @@
+export type Rgb = Readonly<{ r: number; g: number; b: number }>;
+export function hexToRgb(hex: string): Rgb { if (!/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(hex)) throw new Error('Invalid hex colour'); const value = hex.slice(1); const expanded = value.length === 3 ? [...value].map(char => char + char).join('') : value; return { r: Number.parseInt(expanded.slice(0, 2), 16), g: Number.parseInt(expanded.slice(2, 4), 16), b: Number.parseInt(expanded.slice(4, 6), 16) }; }
+export function relativeLuminance(rgb: Rgb): number { const linear = (channel: number) => { const value = channel / 255; return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4; }; return 0.2126 * linear(rgb.r) + 0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b); }
+export function contrastRatio(hexA: string, hexB: string): number { const a = relativeLuminance(hexToRgb(hexA)); const b = relativeLuminance(hexToRgb(hexB)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); }
