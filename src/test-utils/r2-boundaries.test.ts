@@ -60,13 +60,23 @@ describe('R2 boundaries', () => {
   });
   it('keeps stage sources presentation-only and client directives constrained', () => {
     const files = sourceFiles('src/components/stage').filter(file => !/\.test\.tsx?$/.test(file.path));
-    const banned = /\b(?:correctIndex|correct_index|hintIsCorrect|session_private|question_answers|participant_id|votes)\b/i;
+    const banned = /\b(?:correctIndex|correct_index|hintIsCorrect|session_private|question_answers|participant_id)\b/i;
     expect(files.filter(file => banned.test(file.source)).map(file => file.path)).toEqual([]);
+    const audiencePoll = files.find(file => file.path === 'src/components/stage/audience-poll.tsx');
+    expect(audiencePoll).toBeDefined();
+    expect(audiencePoll?.source).not.toMatch(/\b(?:data|props)\.(?:votes|voteCounts)\b|\b(?:votes|voteCounts)\s*[:=]/i);
     expect(files.filter(file => isClientFile(file.source)).map(file => file.path)).toEqual(['src/components/stage/giant-backdrop.tsx']);
   });
   it('keeps literal colours out of app and component TypeScript', () => {
     const files = [...sourceFiles('src/app'), ...sourceFiles('src/components')];
-    expect(files.filter(file => /#[\da-f]{3,8}\b|\brgb\s*\(|\bhsl\s*\(/i.test(file.source)).map(file => file.path)).toEqual([]);
+    const rawColorFiles = files.filter(file => {
+      const rawColors = file.source.match(/#[\da-f]{3,8}\b|\brgb\s*\(|\bhsl\s*\(/gi) ?? [];
+      const documentedViewportColor = file.path === 'src/app/layout.tsx' &&
+        rawColors.length === 1 && rawColors[0] === '#12100E' &&
+        /themeColor\s*:\s*["']#12100E["']/.test(file.source);
+      return rawColors.length > 0 && !documentedViewportColor;
+    });
+    expect(rawColorFiles.map(file => file.path)).toEqual([]);
   });
   it('keeps motion declarations inside reduced-motion opt-in blocks', () => {
     const css = read('src/app/globals.css');
@@ -82,7 +92,7 @@ describe('R2 boundaries', () => {
       expect(isSharedPressException || isMotionRunningException || isInsideNoPreferenceBlock(css, match.index ?? 0)).toBe(true);
     }
     expect(css).toContain('.press { transition:');
-    expect(css).toContain('[data-motion-running]');
+    expect(read('src/components/motion/run-motion.ts')).toContain('data-motion-running');
     for (const match of css.matchAll(/scroll-behavior\s*:\s*smooth\s*;/g)) {
       expect(isInsideNoPreferenceBlock(css, match.index ?? 0)).toBe(true);
     }

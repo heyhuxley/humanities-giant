@@ -213,6 +213,8 @@ describe('hardening helpers', () => {
       { path: 'src/lib/sessions/player-flows.ts', source: "const value = { 'hint': 1 };" },
       { path: 'src/lib/sessions/player-forms.ts', source: 'const key = ["voteCounts"];' },
       { path: 'src/lib/sessions/player-messages.ts', source: 'const value = { notEnoughVotes: true };' },
+      { path: 'src/components/stage/answer-slab.tsx', source: 'type Props = { removed: boolean };' },
+      { path: 'src/components/stage/audience-poll.tsx', source: 'type Props = { notEnoughVotes: boolean };' },
       { path: 'src/app/play/copy.tsx', source: '// hint and percentages are not shown' },
       { path: 'src/app/play/copy.test.ts', source: 'state.hintIsCorrect' },
       { path: 'src/lib/sessions/unrelated.ts', source: 'state.hintIsCorrect' },

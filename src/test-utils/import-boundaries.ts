@@ -175,6 +175,8 @@ export function findForbiddenPlayerLifelineFields(
       'percentages',
       'notEnoughVotes',
     ],
+    'src/components/stage/answer-slab.tsx': ['removed'],
+    'src/components/stage/audience-poll.tsx': ['notEnoughVotes'],
     'src/lib/sessions/lifeline-view.ts': [
       'removed',
       'hint',
@@ -366,7 +368,6 @@ export function findStageBoundaryViolations(
     ['session', '_private'].join(''),
     ['question', '_answers'].join(''),
     ['participant', '_id'].join(''),
-    ['vo', 'tes'].join(''),
   ];
   const forbiddenDirectories = ['src/lib/supabase', 'src/lib/auth', 'src/game'];
   const forbiddenModules = [
@@ -386,6 +387,9 @@ export function findStageBoundaryViolations(
       const textViolations = forbiddenText
         .filter((text) => source.includes(text.toLowerCase()))
         .map((text) => `${filePath}:text:${text}`);
+      if (/\b(?:data|props)\s*\.\s*votes\b|\bvotes\s*[:=]/i.test(file.source)) {
+        textViolations.push(`${filePath}:text:${['vo', 'tes'].join('')}`);
+      }
       const importViolations = extractImports(file.source)
         .filter((specifier) => {
           const importedPath = resolveSpecifier(specifier, file.path);

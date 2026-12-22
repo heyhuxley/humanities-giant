@@ -8,15 +8,21 @@ describe('checkSvg', () => {
     expect(checkSvg({ name: 'leading', content: '<?xml version="1.0"?><!-- art --><svg/>' })).toEqual([]);
   });
   it.each([
-    ['<script/>', 'script element'], ['<foreignObject/>', 'foreignObject element'],
-    ['<svg onload="x"/>', 'event handler attribute'], ['<svg><a href="javascript:go"/></svg>', 'javascript URL'],
-    ['<svg><image href="data:text/html,x"/></svg>', 'HTML data URL'], ['<iframe/>', 'iframe element'],
-    ['<embed/>', 'embed element'], ['<object/>', 'object element'],
-    ['<svg><a href="https://example.com"/></svg>', 'non-internal href or src'],
-    ['<svg><style>@import "x";</style></svg>', 'external style reference'],
-    ['<svg><image src="//example.com/x"/></svg>', 'non-internal href or src'],
-    ['not svg', 'content does not start with an <svg> element'],
-  ])('detects %s', (content, problem) => { expect(checkSvg({ name: 'fake', content })).toEqual([problem]); });
+    ['<script/>', ['content does not start with an <svg> element', 'script element']],
+    ['<foreignObject/>', ['content does not start with an <svg> element', 'foreignObject element']],
+    ['<svg onload="x"/>', ['event handler attribute']],
+    ['<svg><a href="javascript:go"/></svg>', ['javascript URL', 'non-internal href or src']],
+    ['<svg><image href="data:text/html,x"/></svg>', ['HTML data URL', 'non-internal href or src']],
+    ['<iframe/>', ['content does not start with an <svg> element', 'iframe element']],
+    ['<embed/>', ['content does not start with an <svg> element', 'embed element']],
+    ['<object/>', ['content does not start with an <svg> element', 'object element']],
+    ['<svg><a href="https://example.com"/></svg>', ['non-internal href or src', 'external URL']],
+    ['<svg><style>@import "x";</style></svg>', ['external style reference']],
+    ['<svg><image src="//example.com/x"/></svg>', ['non-internal href or src', 'external URL']],
+    ['not svg', ['content does not start with an <svg> element']],
+  ])('detects all safety issues in %s', (content, problems) => {
+    expect(checkSvg({ name: 'fake', content })).toEqual(problems);
+  });
   it('reports several independent issues once', () => {
     expect(checkSvg({ name: 'bad', content: '<svg onload="x"><script/><a href="https://x"/></svg>' })).toEqual(['script element', 'event handler attribute', 'non-internal href or src', 'external URL']);
   });

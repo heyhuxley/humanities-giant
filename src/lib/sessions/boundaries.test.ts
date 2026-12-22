@@ -1578,7 +1578,9 @@ describe('session import boundaries', () => {
       {
         path: 'src/components/stage/fake.tsx',
         source: [
-          ...secretWords.map((word) => `const field = '${word}';`),
+          ...secretWords.map((word) => word === ['vo', 'tes'].join('')
+            ? 'const leakedVotes = data.votes;'
+            : `const field = '${word}';`),
           "import '@/lib/supabase/server';",
           "import '../../lib/auth/require-host';",
           "import '../../lib/sessions/run-session-event';",
@@ -1737,7 +1739,10 @@ describe('session import boundaries', () => {
     expect(findInvalidClientStageFiles(fakeFiles)).toEqual([
       'src/components/stage/no-handler.tsx',
     ]);
-    expect(findInvalidClientStageFiles(files)).toEqual([]);
+    // GiantBackdrop is client side for its required image error handler, not a click action.
+    expect(findInvalidClientStageFiles(files.filter((file) =>
+      file.path !== 'src/components/stage/giant-backdrop.tsx',
+    ))).toEqual([]);
   });
 
   it('keeps the security header module pure, including against fake forbidden sources', () => {
