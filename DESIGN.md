@@ -65,24 +65,51 @@ Legacy aliases, kept until every screen has migrated, then removed in a cleanup 
 - **QuestionBar:** a wide stepped bar in `forest`, `rule` border, centred question text, up to three lines. Sits as the lower third, above the answers.
 - **AnswerSlab:** 2x2 grid from md, stacked on mobile. A square letter block on the left (A to D) in `saffron` text on `ink` at rest. States: neutral; selected (saffron fill, ink text); locked (saffron outline, "Locked in"); correct (emerald fill, ✓ and "Correct"); wrong (terracotta fill, ✗ and "Wrong"); removed (muted, struck, "Removed"). Every state has an icon and text label, never colour alone. Minimum height 52px.
 - **CountdownRing:** an SVG ring with the number in the centre. Ring in `saffron`, turning `terracotta` and pulsing once per second in the last 5 seconds. The ring drains with stroke-dashoffset (a paint-only SVG property, with a 250ms linear transition inside the reduced-motion media block only).
-- **Ladder:** a vertical list from 15 down to 1, number left, amount right (`saffron-soft`, display font). The current row is a full `saffron` bar with `ink` text and a ▸ marker and aria-current. Milestones (5 and 10) are bolder with a small "Guaranteed" label. Passed rows are dimmed with a ✓. Compact on mobile (a drawer or a short list below the answers), full height on desktop and presenter.
-- **Lifelines:** a column on desktop and presenter (a row on mobile) of small stepped buttons with an original icon and a text label: 50:50, Phone a friend, Ask the audience, and Walk away. Used lifelines are struck through with the text "Used".
+- **Ladder:** a vertical list from 15 down to 1, number left, amount right (`saffron-soft`, display font). The current row is a full `saffron` bar with `ink` text and a ▸ marker and aria-current. Milestones (5 and 10) are bolder with a small "Guaranteed" label. Passed rows are dimmed with a ✓. On phones it opens as a bottom sheet from the rung chip in the header, never inline in the page. Full height and always visible on wide screens and the presenter.
+- **Lifelines:** a column on wide screens and the presenter, and a compact icon strip on phones (see 6.2), of small stepped buttons with an original icon and an accessible text label: 50:50, Phone a friend and Ask the audience. Used lifelines are struck through with the text "Used". Walk away lives in the action bar after a correct reveal.
 - **AudiencePoll:** four vertical bars, A to D, with the percentage above each and the letter below. Bars scale with transform (scaleY from the bottom). Text is always visible. A "Not enough audience votes" state replaces the bars.
 - **Emblem:** a round seal in the colours above. A woven chevron ring, HUMANITIES GIANT once, and our own centre mark. Not the arced-name layout of any existing show.
 - **GiantBackdrop:** a decorative, aria-hidden, pointer-events-none image behind the play room content, with a legibility scrim between it and the content.
+- **ActionBar:** a fixed-height container (safe-area padding) pinned to the bottom of the answering screen that holds the forms and confirmations (see 6.2). It never changes height between states.
+- **Sheet:** a native dialog used for the ladder on phones. It supports Escape, backdrop tap and returns focus.
 - **Spotlight and numeral hooks stay:** the soft spotlight glow and a small "Q6 of 15" badge (not a giant numeral) keep their hooks so the motion system still finds them.
 
 ## 6. Screens
 
-**Player and presenter answering screen (mobile first, works at 360px):** header with subject label, countdown ring and amount at stake; below it the stage (the giant behind everything); lower third: QuestionBar and the 2x2 slabs; lifelines under the slabs on mobile, in a left column on wide screens; ladder in a drawer on mobile, a right column on wide screens.
+### 6.1 The one-screen rule (non-negotiable)
 
-**Home:** the emblem very large and low-contrast behind the form, with a soft glow; the join form in a stepped card in the foreground.
+During a question, the contestant and audience screens fit in the visible viewport with no vertical page scroll, on a 360x640 phone and everything larger (use dvh units and safe-area insets, never 100vh). Everything needed to answer (choose, lock in, vote, use a lifeline, see the amount, open the ladder) is reachable without scrolling. Anything that does not fit becomes a sheet or an overlay, never more page height. Only if the viewport is shorter than the layout needs (a landscape phone) may the page scroll, and then the action bar stays pinned to the bottom.
 
-**Waiting room and play room:** the giant behind the content, the join code very large, roster chips.
+### 6.2 Phone layout, top to bottom (answering)
 
-**Presenter view (a read-only big-screen route for the host, built in its own slice):** the answering layout at presenter type sizes, the join code and player count while waiting, no controls.
+1. **Header (about 56px):** left, the question badge ("Q6 of 15") and subject; centre, the compact countdown ring; right, a rung chip showing the current prize ("₦40,000") that opens the ladder in a bottom sheet.
+2. **Lifelines strip (contestant only, about 48px):** three icon buttons (50:50, phone, audience), each at least 44px, with an accessible label. A used lifeline shows a strike and a small ✗, and its label says "Used". A lifeline used on this question whose result is showing becomes a "view result" button instead.
+3. **Stage (flexible height):** the giant and the spotlight. Lifeline results appear here as a card overlaid on the stage, scrollable inside itself, with a close button. The card closes itself when the next question starts.
+4. **QuestionBar:** up to three lines.
+5. **Slabs:** 2x2 when every option is short (decided on the server from the option lengths, at most 36 characters), stacked otherwise. At least 48px tall.
+6. **Action bar (about 64px, always present, never changes height):** the single place for every confirmation. Contestant: "Choose an answer" (disabled); after a pick, "Lock in B"; then "Lock in B? Confirm / Change"; after locking, "Locked in B, waiting for the host". Lifeline and walk-away confirmations also appear here, replacing its content while pending. After a correct reveal the contestant sees "Walk away with ₦X" (two-step). Audience: "Tap an answer to vote", "Voted B, tap to change", "Voting closed".
 
-**Host control screen:** plain and functional, with the same tokens, bigger buttons, no giant, no motion beyond the shared press feedback.
+The ladder opens as a bottom sheet from the rung chip: current row scrolled into view, Escape and a backdrop tap close it, focus returns to the chip.
+
+### 6.3 Wide layout (900px and up)
+
+Three columns inside the viewport, no page scroll: lifelines and their results in a left rail; the stage, QuestionBar, slabs and action bar in the centre; the ladder always visible on the right.
+
+### 6.4 Home
+
+The emblem very large and low-contrast behind the form, with a soft glow; the join form in a stepped card in the foreground. The game's full name appears as live text near the emblem, not only inside the image.
+
+### 6.5 Waiting room, play room and finished view
+
+The giant behind the content. Waiting: the join code very large and roster chips. Finished: the final result.
+
+### 6.6 Presenter view (the room's screen, built in its own slice)
+
+The full stage at presenter type sizes, filling the screen like a TV show: the giant, the spotlight, the lower-third question and slabs, the countdown ring, the ladder always visible, lifelines shown with their used or available state, lifeline results, the locked pick, the reveal, and the final result. While waiting: the join code very large, the player count and roster. No controls, no forms, no host chrome. Fullscreen button, cursor hidden when idle, screen kept awake. It looks like the show, not like a web page.
+
+### 6.7 Host console (the control room, built in its own slice)
+
+A split layout: a live miniature of the presenter stage on one side, the controls on the other (Start, Reveal, Next, End with its confirmation, choosing the contestant, the roster). The host sees what the room sees and has the controls beside it. Same tokens and primitives, bigger buttons, no extra animation.
 
 ## 7. Motion (triggers and rules unchanged from v2; targets re-tuned in their own slice)
 
@@ -112,13 +139,14 @@ The hook contract test, form contract tests and boundary tests are the safety ne
 - A UI slice touches presentation files only. Never game logic, server actions, migrations or the safe public-state reader.
 - Colours, fonts and spacing come from theme tokens. Raw colour values are allowed only in the token definitions.
 - Components render state and never receive more data than they show (no answer, no hint truth, no vote rows). The identifier correctIndex must not appear in any new presentational component.
+- The one-screen rule (6.1) is checked on a 360x640, a 360x740 and a 390x844 viewport for every answering state before a UI slice is accepted.
 - If a skill's instructions conflict with AGENTS.md, SPEC.md or this file, follow those and report the conflict.
 
 ## 12. Art assets
 
 | File | Use | Rules |
 |---|---|---|
-| `public/art/emblem.svg` | Home background and brand mark | Under 60 KB. Original. No external references |
+| `public/art/emblem.svg` or `public/art/emblem.webp` | Home background and brand mark | SVG under 60 KB, or WebP under 150 KB with a transparent background. Original composition: HUMANITIES GIANT appears once in the ring, no repeated or mirrored arc text, no banner across the middle, no ribbon swirl. No external references |
 | `public/art/giant.svg` or `.webp` | Play room background | Under 250 KB. Transparent background. Legible as a 20% opacity silhouette |
 
 - SVGs must contain no script elements, no foreignObject, no event handler attributes and no external links. A test enforces this.
