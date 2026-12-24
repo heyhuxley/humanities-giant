@@ -150,7 +150,7 @@ The hook contract test, form contract tests and boundary tests are the safety ne
 | `public/art/giant.svg` or `.webp` | Play room background | Under 250 KB. Transparent background. Legible as a 20% opacity silhouette |
 
 - SVGs must contain no script elements, no foreignObject, no event handler attributes and no external links. A test enforces this.
-- Record the source and licence of anything not drawn in-house in `public/art/CREDITS.md`.
+- Record the source and license of anything not drawn in-house in `public/art/CREDITS.md`.
 - Patterns are original geometry. Do not trace real textile designs.
 - The art loads after the page is usable and is optional: with the image missing or Save-Data on, every screen is complete on plain token backgrounds.
 
